@@ -1,6 +1,6 @@
 # 5. Distributing AGPL code through the app stores
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 
 > This is engineering research, not legal advice. Every claim about what a licence "means" below is our reading of public texts. A lawyer experienced in open-source licensing must review it before any store submission (see [Legal review](#legal-review)).
