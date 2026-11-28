@@ -64,10 +64,38 @@ jobs:
       - name: Lint, typecheck, test and build every workspace
         run: pnpm turbo run lint typecheck test build
 
+  rust:
+    name: rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Install pinned toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Cache cargo registry and target dir
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Dependency policy (licences, advisories, bans, sources)
+        uses: EmbarkStudios/cargo-deny-action@v2
+
   ci:
     name: ci
     if: always()
-    needs: [repo-lint, workspace]
+    needs: [repo-lint, workspace, rust]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

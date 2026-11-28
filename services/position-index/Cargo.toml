@@ -1,0 +1,19 @@
+[package]
+name = "kingside-position-index"
+description = "Position index service (opening tree and position search)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "kingside_position_index"
+
+[[bin]]
+name = "kingside-position-index"
+path = "src/main.rs"
+
+[lints]
+workspace = true

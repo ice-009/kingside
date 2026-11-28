@@ -39,7 +39,7 @@ Epics track a theme and list their child issues as sub-issues.
 
 ## Local setup
 
-Requirements: Node 26 (see `.nvmrc`) and pnpm 12 (`npm i -g pnpm@12.21.0`). Rust and Docker arrive later in M0.
+Requirements: Node 26 (see `.nvmrc`) and pnpm 12 (`npm i -g pnpm@12.21.0`). Rust is installed with [rustup](https://rustup.rs) and `rust-toolchain.toml` pins the version. Docker arrives later in M0.
 
 ```sh
 pnpm install              # install every workspace (pnpm refuses releases younger than 14 days)
@@ -51,6 +51,19 @@ pnpm --filter @kingside/api start   # run one workspace's script
 ```
 
 Shared tool versions live in the `catalog:` section of `pnpm-workspace.yaml`; packages reference them as `"typescript": "catalog:"`. Every package's `tsconfig.json` extends a preset from `packages/tsconfig`.
+
+### Rust
+
+The Rust services (`services/position-index`, `services/ingest`) form a Cargo workspace at the repository root. Cargo and pnpm do not know about each other; run both sets of checks.
+
+```sh
+cargo fmt --check                                   # formatting
+cargo clippy --workspace --all-targets -- -D warnings   # lints (warnings fail CI)
+cargo test --workspace                              # unit tests
+cargo deny check                                    # licences, advisories, bans (cargo install cargo-deny --locked)
+```
+
+Commit `Cargo.lock`. Add shared dependencies under `[workspace.dependencies]` and pin versions released at least 14 days ago.
 
 ## Data and licensing
 
