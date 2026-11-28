@@ -1,4 +1,5 @@
 import { type Board, createBoard, pieceAt, putPiece, toMailbox } from "./board.ts";
+import { legalEpSquare } from "./movegen.ts";
 import type { Position } from "./position.ts";
 import { err, ok, type Result } from "./result.ts";
 import { FILE_NAMES, fileOf, rankOf, squareFromName, squareName, squareOf } from "./square.ts";
@@ -282,9 +283,24 @@ function castlingToFen(position: Position, notation: CastlingNotation): string {
   return out === "" ? "-" : out;
 }
 
+export interface ToFenOptions {
+  /**
+   * Write the en passant square only when the side to move has a legal en passant capture. After
+   * every double push the raw square is "available" in theory, but positions that differ only
+   * by an uncapturable ep square are the same position for repetition and hashing; normalising
+   * makes their FEN (and any hash of it) equal. Default false (write the square as stored).
+   */
+  readonly legalEpOnly?: boolean;
+}
+
 /** Serialises to FEN. X-FEN (default) writes KQkq when unambiguous; Shredder always writes files. */
-export function toFen(position: Position, notation: CastlingNotation = "xfen"): string {
-  const ep = position.epSquare === null ? "-" : squareName(position.epSquare);
+export function toFen(
+  position: Position,
+  notation: CastlingNotation = "xfen",
+  options: ToFenOptions = {},
+): string {
+  const epSquare = options.legalEpOnly ? legalEpSquare(position) : position.epSquare;
+  const ep = epSquare === null ? "-" : squareName(epSquare);
   return [
     placementToFen(position.board),
     position.turn === Color.White ? "w" : "b",
