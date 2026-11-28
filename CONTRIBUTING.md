@@ -67,7 +67,7 @@ Commit `Cargo.lock`. Add shared dependencies under `[workspace.dependencies]` an
 
 ## Data and licensing
 
-Do not commit game databases or third-party data. Check [DATA_SOURCES](docs/DATA_SOURCES.md) before ingesting anything. All contributions are licensed under [AGPL-3.0](LICENSE); new dependencies must be compatible with it (see [ADR 0003](docs/adr/0003-license-agpl.md)).
+Do not commit game databases or third-party data. Check [DATA_SOURCES](docs/DATA_SOURCES.md) before ingesting anything. All contributions are licensed under [AGPL-3.0](LICENSE) with the [Kingside App Store Exception](LICENSE-EXCEPTIONS) (see [ADR 0005](docs/adr/0005-app-store-distribution.md)). You keep your copyright. New dependencies must be compatible with the AGPL (see [ADR 0003](docs/adr/0003-license-agpl.md)). Commit sign-off (DCO) will be required once #360 lands.
 
 ## Security
 
