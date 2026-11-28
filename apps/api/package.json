@@ -1,0 +1,23 @@
+{
+  "name": "@kingside/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Kingside HTTP API (Node, Fastify)",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "start": "node src/index.ts"
+  },
+  "dependencies": {
+    "@kingside/chess-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@kingside/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

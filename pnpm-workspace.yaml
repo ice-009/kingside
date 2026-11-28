@@ -1,0 +1,18 @@
+packages:
+  - apps/*
+  - packages/*
+  - services/*
+
+# Supply-chain guard: refuse to install any version published less than
+# 14 days ago (value in minutes). Malicious releases are usually caught and
+# unpublished within days, so a cooling-off period blocks most of them.
+minimumReleaseAge: 20160
+
+# Fail instead of warn when a package's "engines" range doesn't match.
+engineStrict: true
+
+# One version of each shared tool for the whole repo. Packages write
+# "typescript": "catalog:" instead of a version, so upgrades happen in one place.
+catalog:
+  "@types/node": 26.6.6
+  typescript: 7.0.2

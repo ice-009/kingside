@@ -10,6 +10,8 @@ Thanks for helping build Kingside. This guide covers the workflow from picking a
 4. **Open a pull request** against `main`. Fill in the template and link the issue with `Closes #N`.
 5. **Get it merged.** CI must pass and a code owner must approve.
 
+Kingside is also a learning project, so PR descriptions explain the system-design ideas behind a change, not just the change. The PR template has sections for this; fill them in.
+
 ## Pull requests
 
 - The PR title must be a valid Conventional Commit. It becomes the squash commit message, and the `pr-title` check enforces it.
@@ -37,19 +39,18 @@ Epics track a theme and list their child issues as sub-issues.
 
 ## Local setup
 
-Coming in M0. The planned workflow, once the monorepo exists:
+Requirements: Node 26 (see `.nvmrc`) and pnpm 12 (`npm i -g pnpm@12.21.0`). Rust and Docker arrive later in M0.
 
 ```sh
-pnpm install            # install workspace dependencies
-pnpm turbo run dev      # run apps in development mode
-pnpm turbo run lint typecheck test build
-cargo fmt --check       # Rust services
-cargo clippy --all-targets -- -D warnings
-cargo test
-docker compose up -d    # local Postgres and Meilisearch
+pnpm install              # install every workspace (pnpm refuses releases younger than 14 days)
+pnpm typecheck            # turbo run typecheck across all workspaces
+pnpm lint                 # turbo run lint (Biome, from #37)
+pnpm test                 # turbo run test (Vitest, from #40)
+pnpm check:workspaces     # the planned layout still exists
+pnpm --filter @kingside/api start   # run one workspace's script
 ```
 
-Tooling: TypeScript (strict), Biome, Vitest, Playwright, Changesets, cargo clippy and rustfmt.
+Shared tool versions live in the `catalog:` section of `pnpm-workspace.yaml`; packages reference them as `"typescript": "catalog:"`. Every package's `tsconfig.json` extends a preset from `packages/tsconfig`.
 
 ## Data and licensing
 

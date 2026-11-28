@@ -1,0 +1,7 @@
+{
+  "name": "@kingside/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Kingside mobile apps (Capacitor, iOS and Android)",
+  "license": "AGPL-3.0-only"
+}

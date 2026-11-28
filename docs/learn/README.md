@@ -1,0 +1,7 @@
+# Learning notes
+
+Kingside is built in the open as a way to learn system design on a real product. Each note explains one idea, shows exactly where Kingside uses it, and points to further reading. Pull requests that introduce a new idea add a note here.
+
+| # | Note | Introduced in |
+| --- | --- | --- |
+| 0001 | [Monorepos, build graphs and caching](0001-monorepo-build-graph.md) | #30, #34 |
