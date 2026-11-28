@@ -7,3 +7,4 @@ Kingside is built in the open as a way to learn system design on a real product.
 | 0001 | [Monorepos, build graphs and caching](0001-monorepo-build-graph.md) | #30, #34 |
 | 0002 | [Static analysis, formatting and fast feedback loops](0002-static-analysis-and-fast-feedback.md) | #37, #40 |
 | 0003 | [Polyglot monorepos, Cargo workspaces and policy as code](0003-polyglot-monorepos.md) | #45, #67 |
+| 0004 | [Rendering architecture for interactive UIs](0004-ui-rendering-architecture.md) | #220 |
