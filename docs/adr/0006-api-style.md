@@ -1,6 +1,6 @@
 # 6. API style, versioning and error format
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 
 Closes the scope of issue #75 (and the closed duplicate #114).
