@@ -1,0 +1,72 @@
+/* Minimal shell styling. Real design tokens arrive with packages/ui (#160) and the
+   responsive layout with #195; these variables are the placeholder seam. */
+:root {
+  --color-bg: #ffffff;
+  --color-fg: #14171a;
+  --color-muted: #5b6670;
+  --color-accent: #1f6feb;
+  --color-border: #d8dee4;
+  --space: 1rem;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f1216;
+    --color-fg: #e6e9ec;
+    --color-muted: #96a0aa;
+    --color-accent: #58a6ff;
+    --color-border: #2b323a;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.shell-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space);
+  padding: 0.75rem var(--space);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+  font-weight: 700;
+}
+
+.shell-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space);
+}
+
+.shell-header nav a {
+  text-decoration: none;
+  color: var(--color-muted);
+}
+
+.shell-header nav a[aria-current="page"] {
+  color: var(--color-fg);
+  font-weight: 600;
+}
+
+.shell-main {
+  padding: var(--space);
+  max-width: 72rem;
+  margin: 0 auto;
+}

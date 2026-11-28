@@ -11,3 +11,4 @@ Kingside is built in the open as a way to learn system design on a real product.
 | 0005 | [Software licensing as an architecture constraint](0005-software-licensing-as-architecture.md) | #312 |
 | 0006 | [API contracts, caching, pagination and idempotency](0006-api-design.md) | #75 |
 | 0007 | [Capacity planning, SPOFs and cost as a constraint](0007-capacity-planning.md) | #133 |
+| 0010 | [Single-page apps: routing, code splitting and cross-origin isolation](0010-single-page-app-architecture.md) | #22 |
