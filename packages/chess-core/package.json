@@ -13,7 +13,8 @@
     "./board": "./src/board.ts",
     "./position": "./src/position.ts",
     "./chess960": "./src/chess960.ts",
-    "./types": "./src/types.ts"
+    "./types": "./src/types.ts",
+    "./zobrist": "./src/zobrist.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
