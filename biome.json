@@ -11,6 +11,8 @@
       "!**/.turbo",
       "!**/target",
       "!**/pnpm-lock.yaml",
+      "!packages/ui/src/tokens.css",
+      "!packages/ui/src/board-tokens.css",
       "!**/*.md"
     ]
   },
