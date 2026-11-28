@@ -57,6 +57,7 @@ Kingside is also built as a learning project: every pull request explains the sy
 | Monorepo (pnpm workspaces, Turborepo, strict TypeScript presets) | **Built** | #336 |
 | Lint and format (Biome), tests and coverage (Vitest) | **Built** | #337 |
 | Cargo workspace, Rust CI, licence policy (cargo-deny) | **Built** | #342 |
+| Web app scaffold: Vite, React 19, lazy routes, app shell | **Built** | #22 |
 | CI with aggregate `ci` check, PR-title check, protected `main` | **Built** | [CI/CD](#cicd-and-branch-protection) |
 | Board renderer: chessground behind a `Board` contract | **Decided** | [ADR 0004](docs/adr/0004-board-renderer.md) |
 | App Store distribution of AGPL code: exception for our code | **Decided** | [ADR 0005](docs/adr/0005-app-store-distribution.md), [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS) |
@@ -598,7 +599,7 @@ Representative endpoints (illustrative until the schemas land):
 ```text
 kingside/
 ├── apps/
-│   ├── web/                 @kingside/web         React + Vite app, the UI for every platform      (placeholder, #22)
+│   ├── web/                 @kingside/web         React + Vite app, the UI for every platform      (scaffold built, #22)
 │   ├── api/                 @kingside/api         Fastify HTTP API, runs TypeScript directly on Node 26 (placeholder, #79)
 │   ├── desktop/             @kingside/desktop     Tauri 2 shell                                    (stub, #125)
 │   └── mobile/              @kingside/mobile      Capacitor iOS/Android shell                      (stub, #280)
