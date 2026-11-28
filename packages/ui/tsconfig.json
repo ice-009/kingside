@@ -1,6 +1,4 @@
 {
   "extends": "@kingside/tsconfig/react-app.json",
-  "include": [
-    "src"
-  ]
+  "include": ["src"]
 }

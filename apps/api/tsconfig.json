@@ -1,6 +1,4 @@
 {
   "extends": "@kingside/tsconfig/node.json",
-  "include": [
-    "src"
-  ]
+  "include": ["src"]
 }
