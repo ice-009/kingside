@@ -58,6 +58,9 @@ jobs:
       - name: Typecheck repo scripts
         run: pnpm typecheck:scripts
 
+      - name: Biome (lint, format drift, import order) on the whole repo
+        run: pnpm check
+
       - name: Lint, typecheck, test and build every workspace
         run: pnpm turbo run lint typecheck test build
 

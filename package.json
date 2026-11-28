@@ -16,11 +16,18 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "check:workspaces": "node scripts/check-workspaces.ts",
-    "typecheck:scripts": "tsc -p scripts/tsconfig.json"
+    "typecheck:scripts": "tsc -p scripts/tsconfig.json",
+    "check": "biome check .",
+    "format": "biome format --write .",
+    "lint:fix": "biome check --write .",
+    "test:watch": "vitest"
   },
   "devDependencies": {
+    "@biomejs/biome": "catalog:",
     "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "turbo": "2.11.11",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

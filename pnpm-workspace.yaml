@@ -14,5 +14,9 @@ engineStrict: true
 # One version of each shared tool for the whole repo. Packages write
 # "typescript": "catalog:" instead of a version, so upgrades happen in one place.
 catalog:
+  "@biomejs/biome": 2.6.7
   "@types/node": 26.6.6
+  "@vitest/coverage-v8": 5.1.0
+  happy-dom: 21.0.4
   typescript: 7.0.2
+  vitest: 5.1.0

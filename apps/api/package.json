@@ -10,14 +10,20 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
+    "lint": "biome check .",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest",
     "start": "node src/index.ts"
   },
   "dependencies": {
     "@kingside/chess-core": "workspace:*"
   },
   "devDependencies": {
+    "@biomejs/biome": "catalog:",
     "@kingside/tsconfig": "workspace:*",
     "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "@vitest/coverage-v8": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }
