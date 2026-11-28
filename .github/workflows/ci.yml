@@ -13,6 +13,9 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Every third-party action is pinned to a commit SHA (a tag can be moved by
+# whoever owns the repo; a SHA cannot). Dependabot bumps the SHA and the comment.
+#
 # `ci` is the only required status check. Add new jobs to its `needs:` list
 # instead of to the branch ruleset, so the ruleset never has to change.
 jobs:
@@ -22,7 +25,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Lint workflows (actionlint)
         run: |
@@ -37,14 +40,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Check out
-        uses: actions/checkout@v7
+      - name: Check out (full history, so Turborepo can diff against the base branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v6 # version comes from "packageManager" in package.json
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6 # version comes from "packageManager" in package.json
 
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -61,8 +66,76 @@ jobs:
       - name: Biome (lint, format drift, import order) on the whole repo
         run: pnpm check
 
-      - name: Lint, typecheck, test and build every workspace
-        run: pnpm turbo run lint typecheck test build
+      # Turborepo's local cache lives in .turbo/cache. Every run starts on a fresh
+      # VM, so we carry it between runs with the GitHub Actions cache. Turbo hashes
+      # task inputs itself, so the key only has to be unique; the restore key
+      # picks the newest cache, and Turbo decides per task whether it is a hit.
+      # Only main saves (below): PR runs, including forks, can read but never
+      # write, which keeps untrusted code out of the cache and the 10 GB quota calm.
+      - name: Restore Turborepo cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+
+      # Pull requests only run tasks for packages that changed against the base
+      # branch, or that depend on one that did. main and the merge queue run
+      # everything, so a skipped package can never hide a break for long.
+      - name: Lint, typecheck, test and build (affected workspaces on PRs)
+        env:
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+          # actions/checkout makes no local `main` branch, only origin/main, and
+          # Turborepo's default base lookup needs a name git can resolve.
+          TURBO_SCM_BASE: origin/${{ github.base_ref }}
+        run: |
+          if [ "$IS_PR" = "true" ]; then
+            pnpm turbo run lint typecheck test build --affected
+          else
+            pnpm turbo run lint typecheck test build
+          fi
+
+      - name: Save Turborepo cache (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "### Coverage"
+            echo
+            echo "| Package | Lines | Functions | Branches |"
+            echo "| --- | --- | --- | --- |"
+            found=0
+            for f in apps/*/coverage/lcov.info packages/*/coverage/lcov.info services/*/coverage/lcov.info; do
+              [ -f "$f" ] || continue
+              found=1
+              awk -F: -v pkg="$(basename "$(dirname "$(dirname "$f")")")" '
+                function pct(h, t) { return t == 0 ? "n/a" : sprintf("%.1f%% (%d/%d)", 100 * h / t, h, t) }
+                $1 == "LF" { lf += $2 } $1 == "LH" { lh += $2 }
+                $1 == "FNF" { ff += $2 } $1 == "FNH" { fh += $2 }
+                $1 == "BRF" { bf += $2 } $1 == "BRH" { bh += $2 }
+                END { printf "| %s | %s | %s | %s |\n", pkg, pct(lh, lf), pct(fh, ff), pct(bh, bf) }
+              ' "$f"
+            done
+            if [ "$found" = 0 ]; then echo "| _no coverage produced (no affected package ran tests)_ | | | |"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: |
+            apps/*/coverage
+            packages/*/coverage
+            services/*/coverage
+          if-no-files-found: ignore
+          retention-days: 14
 
   rust:
     name: rust
@@ -70,15 +143,18 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install pinned toolchain (from rust-toolchain.toml)
         run: rustup show active-toolchain || rustup toolchain install
 
       - name: Cache cargo registry and target dir
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: . -> target
+          # Only main writes the cache; PRs restore from it. Same reasoning as the
+          # Turborepo cache: untrusted branches never write shared state.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Format
         run: cargo fmt --all --check
@@ -90,7 +166,7 @@ jobs:
         run: cargo test --workspace --locked
 
       - name: Dependency policy (licences, advisories, bans, sources)
-        uses: EmbarkStudios/cargo-deny-action@v2
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
 
   ci:
     name: ci

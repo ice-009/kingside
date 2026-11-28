@@ -708,6 +708,14 @@ flowchart LR
 
 `ci` is the only job the ruleset needs to know about: new jobs are added to its `needs:` list, so the ruleset never changes.
 
+How the pipeline stays fast (see [learning note 0011](docs/learn/0011-ci-as-a-build-system.md)):
+
+- **Turborepo cache between runs.** `.turbo/cache` is restored with `actions/cache` (key per commit, restore key by prefix). Only pushes to `main` save it, so pull requests, including forks, can read but never write it. No secret is needed; a Turborepo remote cache can replace it later without changing `turbo.json`.
+- **Affected-only on pull requests.** `turbo run lint typecheck test build --affected` runs only changed packages and their dependents (the checkout uses `fetch-depth: 0` for the diff). `main` and the merge queue run everything.
+- **Cargo.** `rust-cache` restores on every run and saves on `main` only.
+- **Coverage.** Each package writes `coverage/` (text, HTML, lcov); the `workspace` job adds a table to the run summary and uploads the folders as the `coverage` artifact (14 days).
+- **Supply chain.** Third-party actions are pinned to commit SHAs; Dependabot updates them weekly. Runs for the same ref cancel superseded ones, and `GITHUB_TOKEN` is read-only.
+
 The **Protect main** ruleset:
 
 | Rule | Setting |
