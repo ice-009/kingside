@@ -17,6 +17,8 @@ interface WorkspaceTestOptions {
   environment?: "node" | "happy-dom";
   /** Per-package coverage thresholds; defaults to 80% everywhere. */
   thresholds?: Partial<Thresholds>;
+  /** Extra files left out of coverage, e.g. a process entry point with no logic of its own. */
+  coverageExclude?: string[];
 }
 
 const DEFAULT_THRESHOLDS: Thresholds = {
@@ -38,7 +40,7 @@ export function defineWorkspaceConfig(options: WorkspaceTestOptions) {
         reporter: ["text", "html", "lcov"],
         reportsDirectory: "./coverage",
         include: ["src/**/*.{ts,tsx}"],
-        exclude: ["src/**/*.test.{ts,tsx}"],
+        exclude: ["src/**/*.test.{ts,tsx}", ...(options.coverageExclude ?? [])],
         thresholds: { ...DEFAULT_THRESHOLDS, ...options.thresholds },
       },
     },
