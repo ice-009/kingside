@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes the target architecture. Nothing here is implemented yet; see the [roadmap](ROADMAP.md) and [ADR 0002](adr/0002-monorepo-and-stack.md).
+This document describes the target architecture. The monorepo, tooling and CI exist; the components below are not implemented yet. The [README](../README.md#system-architecture) has the diagrams and marks each part as built, proposed or planned; see also the [roadmap](ROADMAP.md) and [ADR 0002](adr/0002-monorepo-and-stack.md).
 
 ## Overview
 
