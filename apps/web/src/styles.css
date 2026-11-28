@@ -1,72 +1,60 @@
-/* Minimal shell styling. Real design tokens arrive with packages/ui (#160) and the
-   responsive layout with #195; these variables are the placeholder seam. */
-:root {
-  --color-bg: #ffffff;
-  --color-fg: #14171a;
-  --color-muted: #5b6670;
-  --color-accent: #1f6feb;
-  --color-border: #d8dee4;
-  --space: 1rem;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #0f1216;
-    --color-fg: #e6e9ec;
-    --color-muted: #96a0aa;
-    --color-accent: #58a6ff;
-    --color-border: #2b323a;
-  }
-}
+/* Design tokens (#160) come from @kingside/ui as generated CSS custom properties.
+   Theme: prefers-color-scheme by default, `<html data-theme="light|dark">` overrides. */
+@import "@kingside/ui/tokens.css";
+@import "@kingside/ui/board-tokens.css";
 
 body {
   margin: 0;
-  background: var(--color-bg);
-  color: var(--color-fg);
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+  background: var(--color-surface-page);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  line-height: var(--leading-normal);
 }
 
 a {
-  color: var(--color-accent);
+  color: var(--color-text-link);
 }
 
 .muted {
-  color: var(--color-muted);
+  color: var(--color-text-secondary);
 }
 
 .shell-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space);
-  padding: 0.75rem var(--space);
-  border-bottom: 1px solid var(--color-border);
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .brand {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 
 .shell-header nav {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space);
+  gap: var(--space-4);
 }
 
 .shell-header nav a {
   text-decoration: none;
-  color: var(--color-muted);
+  color: var(--color-text-secondary);
 }
 
 .shell-header nav a[aria-current="page"] {
-  color: var(--color-fg);
-  font-weight: 600;
+  color: var(--color-text-primary);
+  font-weight: var(--weight-semibold);
 }
 
 .shell-main {
-  padding: var(--space);
+  padding: var(--space-4);
   max-width: 72rem;
   margin: 0 auto;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
 }

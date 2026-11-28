@@ -6,9 +6,12 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens.css",
+    "./board-tokens.css": "./src/board-tokens.css"
   },
   "scripts": {
+    "generate:tokens": "node scripts/generate-tokens.ts",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check .",
     "test": "vitest run --coverage",
@@ -20,6 +23,7 @@
     "@vitest/coverage-v8": "catalog:",
     "happy-dom": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/node": "catalog:"
   }
 }
