@@ -17,7 +17,7 @@ Kingside is also a learning project, so PR descriptions explain the system-desig
 - The PR title must be a valid Conventional Commit. It becomes the squash commit message, and the `pr-title` check enforces it.
 - Merging is squash-only. Keep the history linear and meaningful.
 - Keep PRs small, under 400 changed lines where possible. Split large work into stacked or sequential PRs.
-- The `ci` check must pass.
+- The `ci` check must pass. On pull requests it runs only the packages your change affects (plus their dependents); coverage is attached to the run as the `coverage` artifact and summarised on the run page. See [CI/CD](README.md#cicd-and-branch-protection).
 - At least one approving review from a code owner (see [CODEOWNERS](.github/CODEOWNERS)) is required. While the team is a single person, repository admins may merge their own PRs through the ruleset bypass.
 - Add a [changeset](https://github.com/changesets/changesets) for any user-facing change (`pnpm changeset`, available from M0).
 - Update documentation, and add or amend an [ADR](docs/adr/0001-record-architecture-decisions.md) when you change an architectural decision.
