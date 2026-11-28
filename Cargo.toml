@@ -1,0 +1,40 @@
+# Cargo workspace for Kingside's Rust services. The TypeScript side is a
+# separate pnpm workspace; see docs/learn/0003-polyglot-monorepos.md.
+[workspace]
+resolver = "3"
+members = ["services/position-index", "services/ingest"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "AGPL-3.0-only"
+repository = "https://github.com/ice-009/kingside"
+publish = false
+
+# Shared dependency versions go here and crates opt in with `foo.workspace = true`.
+# Empty on purpose until the first real dependency lands.
+[workspace.dependencies]
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+# Pedantic lints that are more noise than signal for this codebase.
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

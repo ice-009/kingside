@@ -1,0 +1,6 @@
+# Pinned so every machine and CI run uses the same compiler, formatter and
+# linter. Bump deliberately, and only to a release at least 14 days old.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
