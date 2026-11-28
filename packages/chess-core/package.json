@@ -6,13 +6,21 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./fen": "./src/fen.ts",
+    "./square": "./src/square.ts",
+    "./bitboard": "./src/bitboard.ts",
+    "./board": "./src/board.ts",
+    "./position": "./src/position.ts",
+    "./chess960": "./src/chess960.ts",
+    "./types": "./src/types.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check .",
     "test": "vitest run --coverage",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "bench": "node bench/bitboard-bench.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
