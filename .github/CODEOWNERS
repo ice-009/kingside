@@ -1,0 +1,9 @@
+# Default owner for everything
+*            @ice-009
+
+# Per-path owners (split out as the team grows)
+/apps/       @ice-009
+/services/   @ice-009
+/packages/   @ice-009
+/docs/       @ice-009
+/.github/    @ice-009

@@ -1,0 +1,60 @@
+# Contributing to Kingside
+
+Thanks for helping build Kingside. This guide covers the workflow from picking an issue to merging a pull request. By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Workflow
+
+1. **Pick an issue.** Browse the [issues](https://github.com/ice-009/kingside/issues), preferably within the current [milestone](https://github.com/ice-009/kingside/milestones). Issues labelled `good first issue` or `help wanted` are the best starting points. Comment on the issue to get it assigned before you start, so work is not duplicated.
+2. **Branch** from `main` using `<type>/<issue#>-<slug>`, for example `feat/42-pgn-parser`. Types: `feat`, `fix`, `chore`, `docs`, `refactor`, `perf`, `test`, `ci`.
+3. **Commit** using [Conventional Commits](https://www.conventionalcommits.org/), for example `feat(chess-core): parse PGN variations`.
+4. **Open a pull request** against `main`. Fill in the template and link the issue with `Closes #N`.
+5. **Get it merged.** CI must pass and a code owner must approve.
+
+## Pull requests
+
+- The PR title must be a valid Conventional Commit. It becomes the squash commit message, and the `pr-title` check enforces it.
+- Merging is squash-only. Keep the history linear and meaningful.
+- Keep PRs small, under 400 changed lines where possible. Split large work into stacked or sequential PRs.
+- The `ci` check must pass.
+- At least one approving review from a code owner (see [CODEOWNERS](.github/CODEOWNERS)) is required. While the team is a single person, repository admins may merge their own PRs through the ruleset bypass.
+- Add a [changeset](https://github.com/changesets/changesets) for any user-facing change (`pnpm changeset`, available from M0).
+- Update documentation, and add or amend an [ADR](docs/adr/0001-record-architecture-decisions.md) when you change an architectural decision.
+
+## Milestones and labels
+
+Work is grouped into milestones `M0` to `M6`, described in the [roadmap](docs/ROADMAP.md). Each issue carries these labels:
+
+| Group | Values |
+| --- | --- |
+| `type:` | epic, feature, task, bug, chore, docs, spike, security |
+| `area:` | chess-core, ingest, position-index, search, opening-tree, players, review, engine, insights, repertoire, annotations, prep, accounts, api, web, desktop, mobile, ui, infra, ci, legal-data |
+| `priority:` | p0 (urgent), p1, p2 |
+| `size:` | S, M, L, XL |
+| status | `status: blocked`, `status: needs-design` |
+| community | `good first issue`, `help wanted` |
+
+Epics track a theme and list their child issues as sub-issues.
+
+## Local setup
+
+Coming in M0. The planned workflow, once the monorepo exists:
+
+```sh
+pnpm install            # install workspace dependencies
+pnpm turbo run dev      # run apps in development mode
+pnpm turbo run lint typecheck test build
+cargo fmt --check       # Rust services
+cargo clippy --all-targets -- -D warnings
+cargo test
+docker compose up -d    # local Postgres and Meilisearch
+```
+
+Tooling: TypeScript (strict), Biome, Vitest, Playwright, Changesets, cargo clippy and rustfmt.
+
+## Data and licensing
+
+Do not commit game databases or third-party data. Check [DATA_SOURCES](docs/DATA_SOURCES.md) before ingesting anything. All contributions are licensed under [AGPL-3.0](LICENSE); new dependencies must be compatible with it (see [ADR 0003](docs/adr/0003-license-agpl.md)).
+
+## Security
+
+Do not report vulnerabilities in public issues. See [SECURITY.md](SECURITY.md).

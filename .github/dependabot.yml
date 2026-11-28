@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"
+    labels:
+      - "type: chore"
+      - "area: ci"
+
+  # npm and cargo entries are added together with the monorepo in M0
+  # (no package.json or Cargo.toml exists yet).
