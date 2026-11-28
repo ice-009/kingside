@@ -1,6 +1,6 @@
 # 7. Hosting and deployment topology
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 
 Closes issue #133. Prices were checked on **2026-11-28** from the linked vendor pages; they change, and EUR and USD figures are shown as quoted, not converted. Anything marked **(estimate)** is my arithmetic or assumption, not a vendor number.
