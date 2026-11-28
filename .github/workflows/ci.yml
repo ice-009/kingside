@@ -13,13 +13,11 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Placeholder pipeline for the pre-code phase. In M0 the real build/test jobs
-# (pnpm turbo lint/typecheck/test/build, cargo fmt/clippy/test) replace the
-# checks below. Whatever jobs are added, a final job named `ci` must remain and
-# `needs:` all of them, because `ci` is the required status check.
+# `ci` is the only required status check. Add new jobs to its `needs:` list
+# instead of to the branch ruleset, so the ruleset never has to change.
 jobs:
-  ci:
-    name: ci
+  repo-lint:
+    name: repo-lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -32,4 +30,52 @@ jobs:
           ./actionlint -color
 
       - name: Lint Markdown
-        run: npx --yes markdownlint-cli2@0.14.0 "**/*.md" "#node_modules"
+        run: npx --yes markdownlint-cli2@0.14.0 "**/*.md" "#**/node_modules"
+
+  workspace:
+    name: workspace
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6 # version comes from "packageManager" in package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install (lockfile must be up to date)
+        run: pnpm install --frozen-lockfile
+
+      - name: Check workspace layout
+        run: pnpm check:workspaces
+
+      - name: Typecheck repo scripts
+        run: pnpm typecheck:scripts
+
+      - name: Lint, typecheck, test and build every workspace
+        run: pnpm turbo run lint typecheck test build
+
+  ci:
+    name: ci
+    if: always()
+    needs: [repo-lint, workspace]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All required jobs passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then
+              echo "::error::A required job did not succeed ($r)."
+              exit 1
+            fi
+          done

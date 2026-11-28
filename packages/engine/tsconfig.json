@@ -1,0 +1,6 @@
+{
+  "extends": "@kingside/tsconfig/library.json",
+  "include": [
+    "src"
+  ]
+}

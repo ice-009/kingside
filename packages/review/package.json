@@ -1,0 +1,22 @@
+{
+  "name": "@kingside/review",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Game review pipeline: analysis passes, move grades, accuracy, explanations",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@kingside/chess-core": "workspace:*",
+    "@kingside/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@kingside/tsconfig": "workspace:*",
+    "typescript": "catalog:"
+  }
+}
