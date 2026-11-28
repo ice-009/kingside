@@ -8,7 +8,7 @@ A chess database and game-review platform for web, desktop and mobile.
 - **Database**: millions of over-the-board games, an opening tree, search by position, material, pawn structure and pattern, player profiles, opponent preparation, and personal annotated databases. The scope is that of ChessBase.
 - **Review**: import your chess.com or Lichess games and get an engine review that also knows master practice: where you left theory, what the masters played, and model games for your pawn structure.
 
-> **Project status: M0 (groundwork).** Nothing is released yet. The monorepo, tooling, CI and Rust workspace exist; the product code starts now. Throughout this README every part is marked **Built**, **Proposed** (decision written, awaiting approval) or **Planned** (tracked in an issue). See the [roadmap](#roadmap) and the [issues](https://github.com/ice-009/kingside/issues).
+> **Project status: M0 (groundwork).** Nothing is released yet. The monorepo, tooling, CI and Rust workspace exist; the product code starts now. Throughout this README every part is marked **Built**, **Decided** (an accepted ADR, not built yet) or **Planned** (tracked in an issue). See the [roadmap](#roadmap) and the [issues](https://github.com/ice-009/kingside/issues).
 
 Kingside is also built as a learning project: every pull request explains the system-design ideas behind it, and the [learning notes](docs/learn/README.md) collect them.
 
@@ -59,10 +59,10 @@ Kingside is also built as a learning project: every pull request explains the sy
 | Cargo workspace, Rust CI, licence policy (cargo-deny) | **Built** | #342 |
 | Web app scaffold: Vite, React 19, lazy routes, app shell | **Built** | #22 |
 | CI with aggregate `ci` check, PR-title check, protected `main` | **Built** | [CI/CD](#cicd-and-branch-protection) |
-| Board renderer: chessground behind a `Board` contract | **Proposed** | ADR 0004, #339 |
-| App Store distribution of AGPL code | **Proposed** | ADR 0005, #340 |
-| API style: REST + OpenAPI, gRPC internally | **Proposed** | ADR 0006, #338 |
-| Hosting: one dedicated server behind a CDN | **Proposed** | ADR 0007, #341 |
+| Board renderer: chessground behind a `Board` contract | **Decided** | [ADR 0004](docs/adr/0004-board-renderer.md) |
+| App Store distribution of AGPL code: exception for our code | **Decided** | [ADR 0005](docs/adr/0005-app-store-distribution.md), [LICENSE-EXCEPTIONS](LICENSE-EXCEPTIONS) |
+| API style: REST + OpenAPI, gRPC internally | **Decided** | [ADR 0006](docs/adr/0006-api-style.md) |
+| Hosting: one dedicated server behind a CDN | **Decided** | [ADR 0007](docs/adr/0007-hosting-topology.md) |
 | chess-core: rules, FEN/PGN, Zobrist, move encoding | Planned (M0) | Epic #56 |
 | Ingest, Postgres schema, header search, OTB opening tree | Planned (M1) | Epics #1, #2, #4 |
 | Game review MVP, first public release | Planned (M2) | Epics #58, #62, #66, #70 |
@@ -182,11 +182,11 @@ flowchart TB
 | `services/position-index` | Opening tree and every board-based search | Rust, RocksDB | Placeholder crate (#92, #96) |
 | `services/ingest` | Turns PGN from allowed sources into indexed games | Rust | Placeholder crate (#16) |
 | Postgres | Relational source of truth | SQL | Planned (#13) |
-| CDN | Static assets and cacheable public API responses | n/a | Proposed (ADR 0007) |
+| CDN | Static assets and cacheable public API responses | n/a | Decided (ADR 0007) |
 
 ### Deployment topology
 
-**Proposed** in ADR 0007 (#341): one dedicated server for everything stateful, behind a CDN, with backups in another datacentre. A single box is a deliberate, priced trade-off; the ADR has the recovery plan and the scaling path.
+**Decided** in [ADR 0007](docs/adr/0007-hosting-topology.md): one dedicated server for everything stateful, behind a CDN, with backups in another datacentre. A single box is a deliberate, priced trade-off; the ADR has the recovery plan and the scaling path.
 
 ```mermaid
 flowchart LR
@@ -203,7 +203,7 @@ flowchart LR
   staging["Staging VM, about 1% of data"] -.same deploy script.- box
 ```
 
-| Property | Target (proposed) | How |
+| Property | Target | How |
 | --- | --- | --- |
 | RPO (data you can lose) | 5 minutes | Continuous Postgres WAL archiving (`archive_timeout = 300`) |
 | RTO (time to recover the box) | About 4 hours | New server + Ansible + base backup + WAL replay + index checkpoint copy |
@@ -301,7 +301,7 @@ sequenceDiagram
 
 ### Opening-tree query
 
-The most frequent read (epic #4). Most requests never reach the server because public trees are cacheable at the CDN (proposed ADR 0006).
+The most frequent read (epic #4). Most requests never reach the server because public trees are cacheable at the CDN ([ADR 0006](docs/adr/0006-api-style.md)).
 
 ```mermaid
 sequenceDiagram
@@ -332,7 +332,7 @@ The ETag is derived from the **index generation** plus the normalised query, so 
 
 ### Importing your games
 
-Imports are long-running and must survive flaky mobile networks, so they use an **idempotency key** and a job resource (proposed ADR 0006).
+Imports are long-running and must survive flaky mobile networks, so they use an **idempotency key** and a job resource ([ADR 0006](docs/adr/0006-api-style.md)).
 
 ```mermaid
 sequenceDiagram
@@ -436,7 +436,7 @@ flowchart LR
 
 ### Capacity estimate
 
-**Proposed** in ADR 0007, shown in full there. Headline numbers (estimates):
+**Decided** in [ADR 0007](docs/adr/0007-hosting-topology.md), where the arithmetic is shown in full. Headline numbers (estimates):
 
 | Quantity | Estimate |
 | --- | --- |
@@ -567,7 +567,7 @@ Users' personal data (collections, annotations, repertoires, reviews) is private
 
 ## API design
 
-**Proposed** in ADR 0006 (#338).
+**Decided** in [ADR 0006](docs/adr/0006-api-style.md).
 
 | Concern | Decision | Why |
 | --- | --- | --- |
@@ -654,11 +654,11 @@ Versions are pinned exactly, and only to releases at least 14 days old (pnpm enf
 | Systems language | Rust, edition 2024, clippy pedantic, `unsafe` forbidden | 1.100.0 | Built |
 | Dependency policy | cargo-deny (licences, advisories, sources) | v2 action | Built |
 | Web UI | React + Vite, PWA | n/a | Planned (#22) |
-| Board | chessground behind a `Board` contract | 10.5.0 | Proposed (ADR 0004) |
+| Board | chessground behind a `Board` contract | 10.5.0 | Decided (ADR 0004) |
 | Desktop | Tauri 2 | n/a | Planned (#125) |
 | Mobile | Capacitor | n/a | Planned (#280) |
-| API | Fastify + zod + OpenAPI 3.1 | n/a | Proposed (ADR 0006) |
-| Internal RPC | gRPC with `tonic` | n/a | Proposed (ADR 0006) |
+| API | Fastify + zod + OpenAPI 3.1 | n/a | Decided (ADR 0006) |
+| Internal RPC | gRPC with `tonic` | n/a | Decided (ADR 0006) |
 | Database | Postgres | n/a | Planned (#13) |
 | Position index | RocksDB (to be confirmed by benchmark) | n/a | Planned (#92) |
 | Engine | Stockfish (WASM in browsers, native on desktop and mobile) | n/a | Planned (#82, #132, #284) |
@@ -817,17 +817,17 @@ The 29 epics, by area:
 
 ## Architecture decisions
 
-Decisions are recorded as ADRs in [`docs/adr/`](docs/adr/0001-record-architecture-decisions.md). Proposed ADRs live in their pull requests until approved.
+Decisions are recorded as ADRs in [`docs/adr/`](docs/adr/0001-record-architecture-decisions.md). New ADRs are proposed in a pull request and merged as Accepted.
 
 | ADR | Decision | Status |
 | --- | --- | --- |
 | [0001](docs/adr/0001-record-architecture-decisions.md) | Record architecture decisions as ADRs | Accepted |
 | [0002](docs/adr/0002-monorepo-and-stack.md) | Monorepo (pnpm + Turborepo) and the technology stack | Accepted |
 | [0003](docs/adr/0003-license-agpl.md) | AGPL-3.0, and only AGPL-compatible dependencies | Accepted |
-| 0004 | Board renderer: chessground behind a Kingside-owned `Board` contract, with our own accessibility layer | Proposed, #339 |
-| 0005 | App Store distribution: an App Store exception for our own code, DCO for contributors, Stockfish shipped as Lichess does, legal sign-off before submission | Proposed, #340 |
-| 0006 | API: REST + OpenAPI generated from zod, `/v1`, RFC 9457 errors, cursor pagination, idempotency keys, gRPC internally | Proposed, #338 |
-| 0007 | Hosting: one Hetzner AX42 behind Cloudflare, WAL backups to another datacentre, RPO 5 min, RTO about 4 h | Proposed, #341 |
+| [0004](docs/adr/0004-board-renderer.md) | Board renderer: chessground behind a Kingside-owned `Board` contract, with our own accessibility layer | Accepted |
+| [0005](docs/adr/0005-app-store-distribution.md) | App Store distribution: an App Store exception for our own code, DCO for contributors, Stockfish shipped as Lichess does, legal sign-off before submission | Accepted |
+| [0006](docs/adr/0006-api-style.md) | API: REST + OpenAPI generated from zod, `/v1`, RFC 9457 errors, cursor pagination, idempotency keys, gRPC internally | Accepted |
+| [0007](docs/adr/0007-hosting-topology.md) | Hosting: one Hetzner AX42 behind Cloudflare, WAL backups to another datacentre, RPO 5 min, RTO about 4 h | Accepted |
 
 ## Data sources and licensing
 
@@ -862,10 +862,10 @@ Each note explains one system-design idea and points to the exact files that use
 | 0001 | [Monorepos, build graphs and caching](docs/learn/0001-monorepo-build-graph.md) | DAG scheduling, content-addressed caching, single source of truth |
 | 0002 | [Static analysis and fast feedback](docs/learn/0002-static-analysis-and-fast-feedback.md) | Lint vs typecheck vs tests, the test pyramid |
 | 0003 | [Polyglot monorepos](docs/learn/0003-polyglot-monorepos.md) | Why the index is Rust, two build systems in one repo, policy as code |
-| 0004 | UI rendering architecture (#339) | DOM vs SVG vs Canvas, the 16 ms frame budget, compositor-only transforms |
-| 0005 | Licensing as an architecture constraint (#340) | Copyleft, distribution vs network use, licence exceptions |
-| 0006 | API design (#338) | Contracts, HTTP caching, cursor pagination, idempotency |
-| 0007 | Capacity planning (#341) | Back-of-envelope sizing, SPOF, RPO and RTO, scaling up vs out |
+| 0004 | [Rendering architecture for interactive UIs](docs/learn/0004-ui-rendering-architecture.md) | DOM vs SVG vs Canvas, the 16 ms frame budget, compositor-only transforms |
+| 0005 | [Software licensing as an architecture constraint](docs/learn/0005-software-licensing-as-architecture.md) | Copyleft, distribution vs network use, licence exceptions |
+| 0006 | [API contracts, caching, pagination and idempotency](docs/learn/0006-api-design.md) | Contracts, HTTP caching, cursor pagination, idempotency |
+| 0007 | [Capacity planning, SPOFs and cost as a constraint](docs/learn/0007-capacity-planning.md) | Back-of-envelope sizing, SPOF, RPO and RTO, scaling up vs out |
 
 Concepts coming next with the code: Zobrist hashing and collision probability (#117), bitboards and perft (#73, #143), posting lists and compression (#96), idempotent job pipelines (#16), backpressure in streaming parsers (#106), offline-first sync and conflict resolution (#158), spaced repetition with FSRS (#238).
 
@@ -879,4 +879,4 @@ Concepts coming next with the code: Zobrist hashing and collision probability (#
 
 ## License
 
-[AGPL-3.0](LICENSE). If you run a modified version as a network service, you must offer its source to its users.
+[AGPL-3.0](LICENSE), with the [Kingside App Store Exception](LICENSE-EXCEPTIONS) for code whose copyright the Kingside contributors hold. If you run a modified version as a network service, you must offer its source to its users. Third-party components (Stockfish, chessground, shakmaty) keep their own licences; see [ADR 0005](docs/adr/0005-app-store-distribution.md).
