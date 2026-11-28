@@ -13,16 +13,23 @@
     "lint": "biome check .",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
-    "start": "node src/index.ts"
+    "start": "node --env-file-if-exists=.env src/main.ts",
+    "dev": "node --watch --env-file-if-exists=.env src/main.ts"
   },
   "dependencies": {
-    "@kingside/chess-core": "workspace:*"
+    "@fastify/cors": "catalog:",
+    "@fastify/helmet": "catalog:",
+    "@kingside/chess-core": "workspace:*",
+    "fastify": "catalog:",
+    "fastify-type-provider-zod": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@kingside/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "pino-pretty": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

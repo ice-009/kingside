@@ -3,7 +3,8 @@ import { defineWorkspaceConfig } from "../../test/vitest.shared.ts";
 export default defineWorkspaceConfig({
   name: "@kingside/api",
   environment: "node",
-  // The placeholder's `import.meta.main` start-up branch is not exercised by unit
-  // tests. Lower these as real server code lands (#79) and cover it properly.
-  thresholds: { lines: 60, statements: 60, branches: 50 },
+  // `main.ts` is the process entry point (signals, exit codes). Its logic lives in
+  // tested modules, so it is excluded from coverage rather than faked.
+  coverageExclude: ["src/main.ts", "src/test-helpers.ts", "src/index.ts"],
+  thresholds: { lines: 90, statements: 90, functions: 90, branches: 70 },
 });
