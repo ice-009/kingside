@@ -58,13 +58,13 @@ Use **chessground** (`@lichess-org/chessground`, pinned exactly) as the renderin
 
 Reasons:
 
-1. **It is the only option that already satisfies the hard parts.** Drag with ghost piece, tap-tap, premove, legal-destination hints, animation, SVG shapes with an auto-shapes layer and flip are done and used by millions of Lichess games every day. Writing equivalent code ourselves is the largest line item in #224, #228 and #231.
+1. **It is the only option that already satisfies the hard parts.** Drag with ghost piece, tap-tap, premove, legal-destination hints, animation, SVG shapes with an auto-shapes layer and flip are done and the board of lichess.org. Writing equivalent code ourselves is the largest line item in #224, #228 and #231.
 2. **Performance model.** It writes DOM only when something changed (its own DOM diff, `render.ts`) and positions pieces with `style.transform`. Transforms are handled by the compositor and skip layout and paint of the rest of the page (see learning note 0004). It was the lightest implementation measured per move on the 100-board test, 12.6 KB gzipped, no dependencies.
 3. **Licence.** GPL-3.0-or-later. GPLv3 section 13 explicitly lets a GPLv3 work be combined with an AGPLv3 work: the GPL terms continue to apply to the GPL part, the AGPL network clause applies to the combined whole. ADR 0003 already lists chessground as compatible. Obligations: ship the licence text and notices, and keep source available, which the AGPL already requires of us. Not a problem for a public AGPL project, and a reason not to choose it if we ever wanted a proprietary fork.
 4. **Theming through CSS only.** Pieces and squares are styled by class and CSS variables, which maps directly onto board tokens kept separate from UI tokens (#160) and onto user piece sets and themes (#224).
 5. **Maintenance risk is the lowest of all options** because Lichess depends on it.
 
-Accessibility is the honest weak spot. Chessground has no ARIA or keyboard support and an open upstream issue since long ago. Every option except possibly cm-chessboard needs us to build this anyway, and #220 itself notes it. The plan is a **parallel semantic layer** owned by `Board`: a visually hidden `role="grid"` of square buttons with roving `tabindex`, a polite live region announcing SAN, and the SAN/UCI text input from #228. The canvas of chessground stays `aria-hidden`. This layer is renderer-independent, so it also survives a future swap.
+Accessibility is the honest weak spot. Chessground has no ARIA or keyboard support and an open upstream issue (lichess-org/chessground#158). Every option except possibly cm-chessboard needs us to build this anyway, and #220 itself notes it. The plan is a **parallel semantic layer** owned by `Board`: a visually hidden `role="grid"` of square buttons with roving `tabindex`, a polite live region announcing SAN, and the SAN/UCI text input from #228. The canvas of chessground stays `aria-hidden`. This layer is renderer-independent, so it also survives a future swap.
 
 Chessground needs these adaptations, all to be handled inside the wrapper:
 
@@ -141,7 +141,7 @@ Harder or riskier:
 
 - **GPL coupling.** The licence is permanent for our distribution. Fine under AGPL; recorded so nobody proposes a dual-licensed commercial build later without replacing the board.
 - **Package name changed.** The old npm name `chessground` is frozen at 9.2.1 (2025-05); current releases are `@lichess-org/chessground`. Pin the scoped name exactly. ADR 0003 refers to it as "chessground", which is still correct.
-- **Upstream is shaped by Lichess.** API changes follow Lichess needs; major versions have shipped often (9.x to 10.x in 2025-2026). Pinning plus an adapter-level contract test suite contains this.
+- **Upstream is shaped by Lichess.** API changes follow Lichess needs; there was a major version bump (9.2.1 in May 2025 to 10.x in Sep 2026). Pinning plus an adapter-level contract test suite contains this.
 - **A11y is our job** and is real work (grid, live region, focus management, VoiceOver/TalkBack testing as per #200).
 - **Touch events not pointer events** may need a shim for pen input.
 - **Unmeasured on real devices.** iPad Safari and low-end Android numbers are still to be collected in #224.
