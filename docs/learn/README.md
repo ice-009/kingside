@@ -9,3 +9,4 @@ Kingside is built in the open as a way to learn system design on a real product.
 | 0003 | [Polyglot monorepos, Cargo workspaces and policy as code](0003-polyglot-monorepos.md) | #45, #67 |
 | 0004 | [Rendering architecture for interactive UIs](0004-ui-rendering-architecture.md) | #220 |
 | 0005 | [Software licensing as an architecture constraint](0005-software-licensing-as-architecture.md) | #312 |
+| 0006 | [API contracts, caching, pagination and idempotency](0006-api-design.md) | #75 |
