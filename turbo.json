@@ -1,7 +1,7 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
-  "globalDependencies": ["packages/tsconfig/*.json"],
+  "globalDependencies": ["packages/tsconfig/*.json", "biome.json", "test/**"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
