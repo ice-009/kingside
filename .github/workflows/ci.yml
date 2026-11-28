@@ -85,6 +85,9 @@ jobs:
       - name: Lint, typecheck, test and build (affected workspaces on PRs)
         env:
           IS_PR: ${{ github.event_name == 'pull_request' }}
+          # actions/checkout makes no local `main` branch, only origin/main, and
+          # Turborepo's default base lookup needs a name git can resolve.
+          TURBO_SCM_BASE: origin/${{ github.base_ref }}
         run: |
           if [ "$IS_PR" = "true" ]; then
             pnpm turbo run lint typecheck test build --affected
