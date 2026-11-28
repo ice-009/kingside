@@ -381,11 +381,11 @@ stored:    0x0D                       one byte instead of "e4 " in a text file
 
 ### Zobrist hashing
 
-**Planned** (#117). Every position gets a 64-bit fingerprint, so "find this position" becomes a hash lookup.
+**Built** (#117: hashing, tests and shared vectors; incremental make/unmake wiring lands with move generation, #73). Every position gets a 64-bit fingerprint, so "find this position" becomes a hash lookup.
 
 - Pick a fixed random 64-bit number for every (piece, square) pair, plus side to move, castling rights and the en-passant file. The hash of a position is the XOR of the numbers for everything on the board.
 - XOR is its own inverse, so making a move updates the hash in O(1): XOR out the piece on the old square, XOR it in on the new one.
-- The keys are Polyglot-compatible, so hashes match the standard opening-book format, and the TypeScript and Rust implementations are tested against shared vectors (#130).
+- The keys are Polyglot-compatible, so hashes match the standard opening-book format (the en-passant file is hashed only when a pawn of the side to move stands beside the pushed pawn), and the TypeScript and Rust implementations are tested against shared vectors in `packages/chess-core/test-vectors/zobrist.json` (#130). Background: [learning note 0013](docs/learn/0013-hashing-for-identity.md).
 - **Collisions**: two different positions can share a hash. By the birthday bound, with n distinct positions the chance of at least one collision is about n² / 2⁶⁵. For n = 10⁹ that is 10¹⁸ / 3.7 × 10¹⁹ ≈ **2.7%** across the whole database, and any single lookup is essentially never wrong. Exact search verifies candidates by replaying the game, so a collision can never produce a wrong result, only a wasted check.
 
 ### Position index

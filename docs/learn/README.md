@@ -14,5 +14,6 @@ Kingside is built in the open as a way to learn system design on a real product.
 | 0008 | [Board representations: mailbox, 0x88 and bitboards](0008-board-representations.md) | #69, #77 |
 | 0010 | [Single-page apps: routing, code splitting and cross-origin isolation](0010-single-page-app-architecture.md) | #22 |
 | 0011 | [CI as a distributed build system](0011-ci-as-a-build-system.md) | #63 |
+| 0013 | [Hashing for identity: Zobrist keys, XOR algebra and the birthday bound](0013-hashing-for-identity.md) | #117 |
 | 0014 | [Design systems as an API: tokens, themes and contrast](0014-design-tokens-and-contrast.md) | #160 |
 | 0015 | [Anatomy of a production HTTP service: config, logging, shutdown and errors](0015-anatomy-of-a-production-http-service.md) | #79 |
