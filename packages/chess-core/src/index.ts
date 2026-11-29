@@ -20,8 +20,28 @@ export {
   type FenErrorCode,
   parseFen,
   STANDARD_START_FEN,
+  type ToFenOptions,
   toFen,
 } from "./fen.ts";
+export {
+  castleSquares,
+  type Move,
+  MoveFlag,
+  movesEqual,
+  moveToUci,
+  type PromotionPiece,
+} from "./move.ts";
+export {
+  isCheck,
+  isCheckmate,
+  isLegalMove,
+  isStalemate,
+  legalEpSquare,
+  legalMoveCount,
+  legalMoves,
+  makeMove,
+} from "./movegen.ts";
+export { type DivideEntry, perft, perftDivide } from "./perft.ts";
 export {
   NO_CASTLING,
   type Position,
@@ -30,6 +50,16 @@ export {
   startingPosition,
 } from "./position.ts";
 export { err, ok, type Result } from "./result.ts";
+export {
+  GAME_STATUSES,
+  type GameStatus,
+  gameStatus,
+  hasInsufficientMaterial,
+  isValid,
+  POSITION_ISSUES,
+  type PositionIssue,
+  positionIssues,
+} from "./rules.ts";
 export { fileOf, isSquare, rankOf, squareFromName, squareName, squareOf } from "./square.ts";
 export {
   type CastlingRights,
