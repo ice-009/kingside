@@ -72,7 +72,8 @@
         "useNodejsImportProtocol": "error",
         "noNonNullAssertion": "error"
       },
-      "suspicious": { "noExplicitAny": "error", "noConsole": "off" }
+      "suspicious": { "noExplicitAny": "error", "noConsole": "off" },
+      "complexity": { "useLiteralKeys": "off" }
     }
   }
 }
