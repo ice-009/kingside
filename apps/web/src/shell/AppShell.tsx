@@ -1,34 +1,28 @@
+import { ResponsiveShell, type ShellLinkProps, type ShellNavItem } from "@kingside/ui";
 import { Suspense } from "react";
-import { NavLink, Outlet } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
+import { activeNavId, NAV_ITEMS } from "./nav.tsx";
 import { RouteError } from "./RouteError.tsx";
 
-const NAV = [
-  { to: "/", label: "Home", end: true },
-  { to: "/review", label: "Review" },
-  { to: "/database", label: "Database" },
-  { to: "/openings", label: "Openings" },
-] as const;
+/** Teaches the router-agnostic shell how to draw a link: a client-side `<Link>`. */
+const renderLink = (item: ShellNavItem, props: ShellLinkProps) => (
+  <Link to={item.href} {...props} />
+);
 
-/** Header + nav + content slot. The responsive layout is designed in #195. */
+/** Root layout route: responsive navigation (#195) around the routed page. */
 export function AppShell() {
+  const { pathname } = useLocation();
   return (
-    <div className="shell">
-      <header className="shell-header">
-        <span className="brand">Kingside</span>
-        <nav aria-label="Main">
-          {NAV.map((item) => (
-            <NavLink key={item.to} to={item.to} end={"end" in item}>
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-      </header>
-      <main className="shell-main">
-        <Suspense fallback={<p className="muted">Loading…</p>}>
-          <Outlet />
-        </Suspense>
-      </main>
-    </div>
+    <ResponsiveShell
+      items={NAV_ITEMS}
+      activeId={activeNavId(pathname)}
+      renderLink={renderLink}
+      brand={<span>Kingside</span>}
+    >
+      <Suspense fallback={<p className="muted">Loading…</p>}>
+        <Outlet />
+      </Suspense>
+    </ResponsiveShell>
   );
 }
 

@@ -72,3 +72,18 @@ export const elevation = {
   2: "0 2px 8px var(--color-shadow-color)",
   3: "0 8px 24px var(--color-shadow-color)",
 } as const;
+
+/**
+ * Sizes that components share. `target` is the minimum touch target: WCAG 2.2 SC 2.5.8
+ * asks for 24px, Apple's guidelines for 44pt and Material for 48dp, so interactive
+ * controls use 44px and primary navigation uses 48px. The layout sizes are the three
+ * navigation shapes of the app shell (#195).
+ */
+export const size = {
+  "target-min": "2.75rem",
+  "target-comfortable": "3rem",
+  sidebar: "15rem",
+  rail: "5rem",
+  tabbar: "3.5rem",
+  "content-max": "72rem",
+} as const;

@@ -1,0 +1,389 @@
+/* App shell and layout primitives (#195). Tokens only: every colour, space, size,
+   duration and z-index comes from tokens.css. Mobile first: the base rules are the
+   phone layout and `data-layout` (set by ResponsiveShell from the media queries in
+   breakpoints.ts) adds the wider ones, so the em breakpoints live in exactly one place.
+
+   Platform hooks, set by the host app on :root or .ks-shell:
+     --ks-titlebar-inset  extra top space for a custom title bar (Tauri macOS traffic lights)
+   Notches and home indicators come from env(safe-area-inset-*), which only has a
+   non-zero value because index.html sets viewport-fit=cover. */
+
+.ks-shell {
+  --ks-inset-top: max(env(safe-area-inset-top, 0px), var(--ks-titlebar-inset, 0px));
+  --ks-inset-right: env(safe-area-inset-right, 0px);
+  --ks-inset-bottom: env(safe-area-inset-bottom, 0px);
+  --ks-inset-left: env(safe-area-inset-left, 0px);
+  --ks-tabbar-total: calc(var(--size-tabbar) + var(--ks-inset-bottom));
+
+  min-height: 100dvh;
+  display: block;
+}
+
+.ks-shell :focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.ks-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Skip link: off screen until it receives focus ---- */
+.ks-skiplink {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: var(--z-toast);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface-overlay);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elevation-2);
+  transform: translateY(-200%);
+}
+
+.ks-skiplink:focus-visible {
+  transform: none;
+  outline-offset: 2px;
+}
+
+/* ---- Body: top bar + content ---- */
+.ks-body {
+  min-width: 0;
+  padding-inline: var(--ks-inset-left) var(--ks-inset-right);
+}
+
+.ks-shell[data-layout="tabbar"] .ks-body {
+  padding-top: var(--ks-inset-top);
+  padding-bottom: var(--ks-tabbar-total);
+}
+
+.ks-topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--size-target-comfortable);
+  padding-inline: var(--space-4);
+  background: var(--color-surface-page);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.ks-topbar__brand {
+  font-weight: var(--weight-bold);
+}
+
+.ks-main {
+  min-width: 0;
+  padding: var(--space-4);
+}
+
+.ks-main:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---- Sidebar and rail ---- */
+.ks-shell[data-layout="rail"],
+.ks-shell[data-layout="sidebar"] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+}
+
+.ks-sidenav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100dvh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: calc(var(--ks-inset-top) + var(--space-3)) var(--space-2) var(--space-3)
+    max(var(--space-2), var(--ks-inset-left));
+  background: var(--color-surface-sunken);
+  border-inline-end: 1px solid var(--color-border-subtle);
+}
+
+.ks-sidenav[data-variant="sidebar"] {
+  width: var(--size-sidebar);
+}
+
+.ks-sidenav[data-variant="rail"] {
+  width: var(--size-rail);
+}
+
+.ks-sidenav__brand {
+  padding: var(--space-2) var(--space-3);
+  font-weight: var(--weight-bold);
+}
+
+.ks-sidenav[data-variant="rail"] .ks-sidenav__brand {
+  text-align: center;
+  font-size: var(--text-sm);
+  padding-inline: 0;
+}
+
+.ks-sidenav__toggle {
+  margin-top: auto;
+}
+
+.ks-navlist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ks-navlink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-height: var(--size-target-comfortable);
+  min-width: var(--size-target-min);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-md);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.ks-navlink:hover {
+  background: var(--color-accent-subtle);
+  color: var(--color-text-primary);
+}
+
+.ks-navlink[aria-current="page"],
+.ks-navlink[data-active="true"] {
+  background: var(--color-accent-subtle);
+  color: var(--color-text-primary);
+  font-weight: var(--weight-semibold);
+  box-shadow: inset var(--space-1) 0 0 var(--color-accent);
+}
+
+.ks-icon {
+  flex: none;
+  width: var(--space-6);
+  height: var(--space-6);
+}
+
+/* Rail: icon over a small label, centred. */
+.ks-sidenav[data-variant="rail"] .ks-navlink {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-1);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.ks-sidenav[data-variant="rail"] .ks-navlink[aria-current="page"] {
+  box-shadow: inset 0 calc(var(--space-1) * -1) 0 var(--color-accent);
+}
+
+.ks-iconbutton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-target-min);
+  min-height: var(--size-target-min);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.ks-iconbutton:hover {
+  background: var(--color-accent-subtle);
+}
+
+/* ---- Phone tab bar ---- */
+.ks-tabbar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  box-sizing: border-box;
+  height: var(--ks-tabbar-total);
+  padding: 0 var(--ks-inset-right) var(--ks-inset-bottom) var(--ks-inset-left);
+  background: var(--color-surface-raised);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.ks-tabbar .ks-navlist {
+  flex-direction: row;
+  gap: 0;
+  height: 100%;
+}
+
+.ks-tabbar li {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ks-navlink--tab {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-1);
+  border-radius: 0;
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.ks-navlink--tab[aria-current="page"],
+.ks-navlink--tab[data-active="true"] {
+  box-shadow: inset 0 var(--space-1) 0 var(--color-accent);
+}
+
+/* ---- "More" sheet ---- */
+.ks-sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: flex-end;
+}
+
+.ks-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--color-shadow-color);
+}
+
+.ks-sheet {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 80dvh;
+  overflow-y: auto;
+  padding: var(--space-4) max(var(--space-4), var(--ks-inset-right))
+    calc(var(--space-4) + var(--ks-inset-bottom)) max(var(--space-4), var(--ks-inset-left));
+  background: var(--color-surface-overlay);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  box-shadow: var(--elevation-3);
+  animation: ks-sheet-in var(--duration-base) var(--ease-standard);
+}
+
+.ks-sheet__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.ks-navlink--sheet {
+  color: var(--color-text-primary);
+}
+
+.ks-sheet__close {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--size-target-comfortable);
+  margin-top: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+@keyframes ks-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ks-sheet {
+    animation: none;
+  }
+}
+
+/* ---- Content area: container queries, not viewport queries ----
+   The split asks how wide its own box is, so a board next to a side panel works
+   the same in a full window, a half-width Tauri window or an iPad Split View. */
+.ks-split {
+  container-type: inline-size;
+  container-name: ks-split;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.ks-split__start,
+.ks-split__end {
+  min-width: 0;
+}
+
+@container ks-split (min-width: 56em) {
+  .ks-split[data-has-end="true"] {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+    align-items: start;
+  }
+}
+
+/* ---- Primitives ---- */
+.ks-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.ks-cluster {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.ks-cluster[data-align="start"] {
+  align-items: flex-start;
+}
+.ks-cluster[data-align="center"] {
+  align-items: center;
+}
+.ks-cluster[data-align="end"] {
+  align-items: flex-end;
+}
+.ks-cluster[data-align="baseline"] {
+  align-items: baseline;
+}
+.ks-cluster[data-justify="start"] {
+  justify-content: flex-start;
+}
+.ks-cluster[data-justify="center"] {
+  justify-content: center;
+}
+.ks-cluster[data-justify="end"] {
+  justify-content: flex-end;
+}
+.ks-cluster[data-justify="between"] {
+  justify-content: space-between;
+}
+
+.ks-container {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--size-content-max);
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}

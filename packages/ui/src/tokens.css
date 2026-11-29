@@ -38,6 +38,12 @@
   --radius-lg: 0.5rem;
   --radius-xl: 0.75rem;
   --radius-full: 9999px;
+  --size-target-min: 2.75rem;
+  --size-target-comfortable: 3rem;
+  --size-sidebar: 15rem;
+  --size-rail: 5rem;
+  --size-tabbar: 3.5rem;
+  --size-content-max: 72rem;
   --z-base: 0;
   --z-sticky: 100;
   --z-dropdown: 200;

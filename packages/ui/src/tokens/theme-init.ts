@@ -41,4 +41,4 @@ export function applyThemePreference(
  * dependency-free and synchronous: that is the whole point (no flash of wrong theme).
  * Keep it in sync with THEME_STORAGE_KEY; a test evaluates it.
  */
-export const themeInitScript = `try{var t=localStorage.getItem("${THEME_STORAGE_KEY}");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}`;
+export const themeInitScript = `try{const t=localStorage.getItem("${THEME_STORAGE_KEY}");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch{}`;
