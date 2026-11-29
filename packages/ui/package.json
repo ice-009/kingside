@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./tokens.css": "./src/tokens.css",
     "./board-tokens.css": "./src/board-tokens.css",
-    "./shell.css": "./src/layout/shell.css"
+    "./shell.css": "./src/layout/shell.css",
+    "./board.css": "./src/board/board.css"
   },
   "scripts": {
     "generate:tokens": "node scripts/generate-tokens.ts",
@@ -17,6 +18,10 @@
     "lint": "biome check .",
     "test": "vitest run --coverage",
     "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@kingside/chess-core": "workspace:*",
+    "@lichess-org/chessground": "10.5.0"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

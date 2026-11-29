@@ -1,0 +1,173 @@
+/* Board styles (ADR 0004). Colours come only from the board tokens (board-tokens.css),
+   which a `.board-theme-*` class on .ks-board overrides. Chessground's own structural
+   stylesheet comes first; everything below restyles it. */
+@import "@lichess-org/chessground/assets/chessground.base.css";
+@import "./piece-sets/cburnett.css";
+
+.ks-board {
+  --ks-board-gutter: 1.25rem;
+  --ks-board-mini-size: 96px;
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  /* a themed board is just the shape; the squares are the surface's background */
+  color: var(--color-text-secondary, #555);
+  font-family: system-ui, sans-serif;
+}
+
+.ks-board[data-size="mini"] {
+  width: var(--ks-board-mini-size);
+  flex: none;
+}
+
+/* Outside coordinates live in a gutter so the squares keep their full size. */
+.ks-board[data-coordinates="outside"] {
+  padding: 0 0 var(--ks-board-gutter) var(--ks-board-gutter);
+  width: 100%;
+}
+
+.ks-board__surface {
+  aspect-ratio: 1;
+  width: 100%;
+}
+
+/* Squares: one 2x2 tile repeated 4x4 times, so there are no per-square elements and no
+   images. a1 (bottom left) is dark in either orientation. */
+.ks-board cg-board {
+  background-color: var(--board-square-light);
+  background-image: conic-gradient(
+    var(--board-square-dark) 0 25%,
+    var(--board-square-light) 0 50%,
+    var(--board-square-dark) 0 75%,
+    var(--board-square-light) 0
+  );
+  background-size: 25% 25%;
+}
+
+/* Highlights */
+.ks-board cg-board square.last-move {
+  background-color: var(--board-last-move);
+}
+
+.ks-board cg-board square.selected {
+  background-color: var(--board-square-selected);
+}
+
+.ks-board cg-board square.check {
+  background: radial-gradient(
+    ellipse at center,
+    var(--board-check) 0%,
+    var(--board-check) 25%,
+    transparent 89%
+  );
+}
+
+.ks-board cg-board square.move-dest {
+  background: radial-gradient(var(--board-move-hint) 19%, transparent 21%);
+}
+
+.ks-board cg-board square.move-dest.oc,
+.ks-board cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 0, transparent 79%, var(--board-capture-hint) 80%);
+}
+
+.ks-board cg-board square.move-dest:hover {
+  background: var(--board-square-selected);
+}
+
+/* Coordinates */
+.ks-board .cg-wrap coords {
+  opacity: 1;
+  font-size: clamp(0.6rem, 2.7cqw, 0.85rem);
+  font-weight: 600;
+}
+
+.ks-board .cg-wrap coords.ranks,
+.ks-board .cg-wrap coords.files {
+  color: inherit;
+}
+
+.ks-board .cg-wrap coords.ranks {
+  left: calc(-1 * var(--ks-board-gutter));
+  top: 0;
+  width: var(--ks-board-gutter);
+  height: 100%;
+}
+
+.ks-board .cg-wrap coords.files {
+  bottom: calc(-1 * var(--ks-board-gutter));
+  left: 0;
+  width: 100%;
+  height: var(--ks-board-gutter);
+}
+
+.ks-board .cg-wrap coords.ranks coord,
+.ks-board .cg-wrap coords.files coord {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: none;
+}
+
+/* Inside: rank numbers top-right and file letters bottom-right of the squares they sit on,
+   coloured for the square underneath (chessground tags each coord light or dark). */
+.ks-board[data-coordinates="inside"] .cg-wrap coords.ranks,
+.ks-board[data-coordinates="inside"] .cg-wrap coords.files {
+  left: 0;
+  top: 0;
+  bottom: auto;
+  width: 100%;
+  height: 100%;
+}
+
+.ks-board[data-coordinates="inside"] .cg-wrap coords.ranks {
+  width: 100%;
+  height: 100%;
+  flex-flow: column-reverse;
+}
+
+.ks-board[data-coordinates="inside"] .cg-wrap coords.ranks.black {
+  flex-flow: column;
+}
+
+.ks-board[data-coordinates="inside"] .cg-wrap coords.files {
+  flex-flow: row;
+}
+
+.ks-board[data-coordinates="inside"] .cg-wrap coords.files.black {
+  flex-flow: row-reverse;
+}
+
+.ks-board[data-coordinates="inside"] .cg-wrap coords coord {
+  flex: 1 1 0;
+  padding: 1.5% 2%;
+  box-sizing: border-box;
+}
+
+.ks-board[data-coordinates="inside"] .cg-wrap coords.ranks coord {
+  justify-content: flex-end;
+  align-items: flex-start;
+}
+
+.ks-board[data-coordinates="inside"] .cg-wrap coords.files coord {
+  justify-content: flex-end;
+  align-items: flex-end;
+}
+
+.ks-board[data-coordinates="inside"] .cg-wrap coords coord.coord-light {
+  color: var(--board-coordinate-on-light);
+}
+
+.ks-board[data-coordinates="inside"] .cg-wrap coords coord.coord-dark {
+  color: var(--board-coordinate-on-dark);
+}
+
+/* Pieces are positioned with transforms; never animate anything else, and not at all when
+   the user asked for less motion (the JS side also turns chessground's animation off). */
+@media (prefers-reduced-motion: reduce) {
+  .ks-board piece,
+  .ks-board square {
+    transition: none;
+    animation: none;
+  }
+}

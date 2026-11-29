@@ -3,6 +3,7 @@
 @import "@kingside/ui/tokens.css";
 @import "@kingside/ui/board-tokens.css";
 @import "@kingside/ui/shell.css";
+@import "@kingside/ui/board.css";
 
 body {
   margin: 0;

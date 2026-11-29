@@ -13,6 +13,7 @@
       "!**/pnpm-lock.yaml",
       "!packages/ui/src/tokens.css",
       "!packages/ui/src/board-tokens.css",
+      "!packages/ui/src/board/piece-sets/**/*.svg",
       "!**/*.md"
     ]
   },
@@ -26,6 +27,32 @@
   "javascript": {
     "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all" }
   },
+  "overrides": [
+    {
+      "includes": ["**/*.ts", "**/*.tsx", "!packages/ui/src/board/ChessgroundAdapter.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@lichess-org/chessground", "@lichess-org/chessground/**"],
+                    "message": "Import the Board component from @kingside/ui; only ChessgroundAdapter.ts may touch chessground (ADR 0004)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/ui/src/board/**/*.css"],
+      "linter": { "rules": { "correctness": { "noUnknownTypeSelector": "off" } } }
+    }
+  ],
   "assist": {
     "enabled": true,
     "actions": { "source": { "organizeImports": "on" } }
