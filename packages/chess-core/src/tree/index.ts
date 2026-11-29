@@ -1,0 +1,48 @@
+export {
+  addMove,
+  addNag,
+  type CommentSlot,
+  deleteVariation,
+  type EditResult,
+  makeMainline,
+  promoteVariation,
+  removeNag,
+  setClock,
+  setComment,
+  setEval,
+  setHeader,
+  setResult,
+  setShapes,
+  toggleNag,
+  truncateAfter,
+} from "./edit.ts";
+export {
+  fromJSON,
+  GAME_JSON_VERSION,
+  type GameJSON,
+  type NodeJSON,
+  toJSON,
+} from "./json.ts";
+export {
+  type CreateGameOptions,
+  chainAt,
+  createGame,
+  isMainline,
+  joinPath,
+  lastId,
+  mainline,
+  mainlineEnd,
+  nodeAt,
+  nodeCount,
+  parentOf,
+  parentPath,
+  pathIds,
+  pathTo,
+  plyOf,
+  ROOT_PATH,
+  siblings,
+  type Visit,
+  walk,
+} from "./nav.ts";
+export { applyOp, applyOps, type Op, type OpsError } from "./op.ts";
+export * from "./types.ts";
