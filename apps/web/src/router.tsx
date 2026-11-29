@@ -13,6 +13,10 @@ export const routes: RouteObject[] = [
       { path: "openings", lazy: () => import("./routes/openings.tsx") },
       { path: "players/:id", lazy: () => import("./routes/player.tsx") },
       { path: "games/:id", lazy: () => import("./routes/game.tsx") },
+      // Developer pages exist only in dev builds; the bundler drops this branch in production.
+      ...(import.meta.env.DEV
+        ? [{ path: "dev/board", lazy: () => import("./routes/dev-board.tsx") }]
+        : []),
       { path: "*", lazy: () => import("./routes/not-found.tsx") },
     ],
   },

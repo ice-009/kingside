@@ -1,0 +1,37 @@
+/* Piece set: cburnett by Colin M.L. Burnett, GPL-2.0-or-later. See NOTICE.md in this folder. */
+.piece-set-cburnett piece.pawn.white {
+  background-image: url("./cburnett/wP.svg");
+}
+.piece-set-cburnett piece.pawn.black {
+  background-image: url("./cburnett/bP.svg");
+}
+.piece-set-cburnett piece.knight.white {
+  background-image: url("./cburnett/wN.svg");
+}
+.piece-set-cburnett piece.knight.black {
+  background-image: url("./cburnett/bN.svg");
+}
+.piece-set-cburnett piece.bishop.white {
+  background-image: url("./cburnett/wB.svg");
+}
+.piece-set-cburnett piece.bishop.black {
+  background-image: url("./cburnett/bB.svg");
+}
+.piece-set-cburnett piece.rook.white {
+  background-image: url("./cburnett/wR.svg");
+}
+.piece-set-cburnett piece.rook.black {
+  background-image: url("./cburnett/bR.svg");
+}
+.piece-set-cburnett piece.queen.white {
+  background-image: url("./cburnett/wQ.svg");
+}
+.piece-set-cburnett piece.queen.black {
+  background-image: url("./cburnett/bQ.svg");
+}
+.piece-set-cburnett piece.king.white {
+  background-image: url("./cburnett/wK.svg");
+}
+.piece-set-cburnett piece.king.black {
+  background-image: url("./cburnett/bK.svg");
+}

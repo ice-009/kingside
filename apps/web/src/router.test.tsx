@@ -130,3 +130,12 @@ describe("routes", () => {
     expect(await screen.findByText("Unknown error")).toBeTruthy();
   });
 });
+
+describe("developer routes", () => {
+  it("serves the Board demo page in dev builds", async () => {
+    renderAt("/dev/board");
+    expect(await screen.findByRole("heading", { level: 1, name: "Board (dev)" })).toBeTruthy();
+    // one full board plus 100 mini boards, each a labelled image
+    expect(screen.getAllByRole("img", { name: /Chess/ })).toHaveLength(101);
+  });
+});

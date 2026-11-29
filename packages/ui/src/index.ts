@@ -1,6 +1,7 @@
 /** Design tokens and shared React components. */
 export const packageName = "@kingside/ui";
 
+export * from "./board/index.ts";
 export * from "./layout/breakpoints.ts";
 export { Cluster, Container, type SpaceStep, Split, Stack } from "./layout/primitives.tsx";
 export { ResponsiveShell, type ResponsiveShellProps } from "./layout/ResponsiveShell.tsx";
