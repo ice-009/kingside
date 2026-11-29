@@ -145,11 +145,24 @@ export function hashEquals(a: Hash64, b: Hash64): boolean {
  */
 export function epHashFile(board: Board, turn: Color, epSquare: Square | null): number | null {
   if (epSquare === null) return null;
+  return epHashFileAt(board, 0, turn, epSquare);
+}
+
+/**
+ * `epHashFile` for a board that lives inside a larger array starting at word `offset` (a
+ * `SearchStack` slot), with a plain square (no null, so no boxing in the hot path).
+ */
+export function epHashFileAt(
+  words: Uint32Array,
+  offset: number,
+  turn: number,
+  epSquare: Square,
+): number | null {
   const file = epSquare & 7;
   const pawnSquare = turn === Color.White ? epSquare - 8 : epSquare + 8;
-  const base = (turn * 6 + PieceType.Pawn) * 2;
+  const base = offset + (turn * 6 + PieceType.Pawn) * 2;
   const half = pawnSquare >= 32 ? 1 : 0;
-  const word = board[base + half] as number;
+  const word = words[base + half] as number;
   const at = (sq: Square): boolean => ((word >>> (sq & 31)) & 1) === 1;
   if (file > 0 && at(pawnSquare - 1)) return file;
   if (file < 7 && at(pawnSquare + 1)) return file;
@@ -160,7 +173,10 @@ export function epHashFile(board: Board, turn: Color, epSquare: Square | null): 
 // Full hash
 // ---------------------------------------------------------------------------------------
 
-/** Hash of a whole position, computed from scratch (O(pieces)). Pure. */
+/**
+ * Hash of a whole position, computed from scratch (O(pieces)). Pure. `makeInto` in movegen.ts
+ * maintains the same value incrementally; a property test keeps the two in agreement.
+ */
 export function hashPosition(position: Position): Hash64 {
   const { board } = position;
   let hi = 0;
@@ -188,9 +204,6 @@ export function hashPosition(position: Position): Hash64 {
     hi ^= ZOBRIST_KEYS[2 * TURN_KEY_INDEX] as number;
     lo ^= ZOBRIST_KEYS[2 * TURN_KEY_INDEX + 1] as number;
   }
-  // TODO(#73): makeMove/unmakeMove should maintain the hash incrementally with the helpers
-  // above (hashPiece, hashCastling before/after, epHashFile before/after, hashSide) and add the
-  // property test "incremental hash == hashPosition on every ply of many games".
   return { hi: hi >>> 0, lo: lo >>> 0 };
 }
 

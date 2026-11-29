@@ -12,6 +12,7 @@
     "./bitboard": "./src/bitboard.ts",
     "./board": "./src/board.ts",
     "./position": "./src/position.ts",
+    "./game": "./src/game.ts",
     "./chess960": "./src/chess960.ts",
     "./attacks": "./src/attacks.ts",
     "./move": "./src/move.ts",
@@ -29,7 +30,8 @@
     "test": "vitest run --coverage",
     "test:watch": "vitest",
     "bench": "node bench/bitboard-bench.ts",
-    "perft:deep": "node bench/perft-deep.ts"
+    "perft:deep": "node bench/perft-deep.ts",
+    "hash:collisions": "node bench/hash-collisions.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

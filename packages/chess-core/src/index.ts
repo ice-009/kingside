@@ -24,6 +24,15 @@ export {
   toFen,
 } from "./fen.ts";
 export {
+  countRepetitions,
+  type GameState,
+  gameFromPosition,
+  playMove,
+  repetitionCount,
+  repetitionKey,
+  startGame,
+} from "./game.ts";
+export {
   castleSquares,
   type Move,
   MoveFlag,
@@ -40,6 +49,7 @@ export {
   legalMoveCount,
   legalMoves,
   makeMove,
+  makeMoveHashed,
 } from "./movegen.ts";
 export {
   type FormatOptions,
@@ -88,6 +98,7 @@ export {
 export {
   castlingKeyIndex,
   epHashFile,
+  epHashFileAt,
   epKeyIndex,
   type Hash64,
   hashCastling,
