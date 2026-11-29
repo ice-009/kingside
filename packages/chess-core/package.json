@@ -16,6 +16,7 @@
     "./attacks": "./src/attacks.ts",
     "./move": "./src/move.ts",
     "./movegen": "./src/movegen.ts",
+    "./notation": "./src/notation.ts",
     "./perft": "./src/perft.ts",
     "./rules": "./src/rules.ts",
     "./types": "./src/types.ts",

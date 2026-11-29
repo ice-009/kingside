@@ -41,6 +41,19 @@ export {
   legalMoves,
   makeMove,
 } from "./movegen.ts";
+export {
+  type FormatOptions,
+  moveToLan,
+  moveToSan,
+  type NotationStyle,
+  parseSan,
+  parseUci,
+  type SanError,
+  type SanErrorCode,
+  type UciError,
+  type UciErrorCode,
+  type UciOptions,
+} from "./notation.ts";
 export { type DivideEntry, perft, perftDivide } from "./perft.ts";
 export {
   NO_CASTLING,
