@@ -74,6 +74,8 @@ export {
   positionIssues,
 } from "./rules.ts";
 export { fileOf, isSquare, rankOf, squareFromName, squareName, squareOf } from "./square.ts";
+// Immutable game tree (mainline, variations, annotations, op log). Also at "@kingside/chess-core/tree".
+export * as tree from "./tree/index.ts";
 export {
   type CastlingRights,
   Color,
