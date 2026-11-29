@@ -37,16 +37,27 @@ import {
 } from "./move.ts";
 import type { Position } from "./position.ts";
 import { Color, PieceType, type SideCastling } from "./types.ts";
+import { epHashFileAt, type Hash64, TURN_KEY_INDEX, ZERO_HASH, ZOBRIST_KEYS } from "./zobrist.ts";
 
 const MAX_MOVES = 256; // the maximum number of legal moves in any position is 218
 const { Pawn, Knight, Bishop, Rook, Queen, King } = PieceType;
+
+// First index of the castling keys (order: white short, white long, black short, black long, the
+// same order as the four castling slots here) and of the en-passant file keys in the Polyglot table.
+const CASTLING_KEYS = 768;
+const EP_KEYS = 772;
 
 const g = (table: Uint32Array, i: number): number => table[i] as number;
 
 /**
  * Preallocated search stack: ply `p` owns board words `[p*24, p*24+24)`, four castling rook files
  * (white king side, white queen side, black king side, black queen side; -1 = right gone), a turn,
- * an en-passant square (-1 = none) and room for `MAX_MOVES` packed moves.
+ * an en-passant square (-1 = none), the Zobrist hash as two halves, and room for `MAX_MOVES`
+ * packed moves.
+ *
+ * Hash tracking is opt-in (`trackHash`, default off): when on, `makeInto` also writes the child's
+ * hash, derived from the parent's with O(1) XORs; the root's hash must be set with `setHash`.
+ * Perft never reads hashes, so it leaves tracking off and pays nothing (see 0013).
  */
 export class SearchStack {
   readonly boards: Uint32Array;
@@ -54,6 +65,10 @@ export class SearchStack {
   readonly turn: Uint8Array;
   readonly ep: Int8Array;
   readonly moves: Int32Array;
+  readonly hashHi: Uint32Array;
+  readonly hashLo: Uint32Array;
+  /** When true, `makeInto` maintains `hashHi`/`hashLo` for the child slot. */
+  trackHash = false;
 
   readonly plies: number;
 
@@ -64,6 +79,20 @@ export class SearchStack {
     this.turn = new Uint8Array(plies);
     this.ep = new Int8Array(plies);
     this.moves = new Int32Array(plies * MAX_MOVES);
+    this.hashHi = new Uint32Array(plies);
+    this.hashLo = new Uint32Array(plies);
+  }
+
+  /** Sets the hash of slot `ply` and turns hash tracking on. Call after `load`. */
+  setHash(ply: number, hash: Hash64): void {
+    this.hashHi[ply] = hash.hi;
+    this.hashLo[ply] = hash.lo;
+    this.trackHash = true;
+  }
+
+  /** The Zobrist hash of slot `ply` as a fresh `Hash64`. */
+  hashAt(ply: number): Hash64 {
+    return { hi: this.hashHi[ply] as number, lo: this.hashLo[ply] as number };
   }
 
   /** Copies `position` into slot `ply`. Throws if a side has no king. */
@@ -429,7 +458,8 @@ function castlingMoves(
 
 /**
  * Writes the position after packed move `m` (played from slot `ply`) into slot `ply + 1`.
- * The halfmove clock is not tracked here; `makeMove` in this file derives it.
+ * The halfmove clock is not tracked here; `makeMove` in this file derives it. With
+ * `s.trackHash` the child's Zobrist hash is derived incrementally too (`hashInto`).
  */
 export function makeInto(s: SearchStack, ply: number, m: number): void {
   const b = s.boards;
@@ -484,6 +514,96 @@ export function makeInto(s: SearchStack, ply: number, m: number): void {
     }
     s.castling[c + 4 + i] = rook;
   }
+  if (s.trackHash) hashInto(s, ply, m);
+}
+
+/**
+ * Derives the hash of slot `ply + 1` from slot `ply`'s by XORing the key of every fact that
+ * changed (the same facts `hashPosition` sums). Runs after `makeInto` has written the child.
+ */
+// Index (doubled: hi at k, lo at k + 1) of a piece key. Polyglot kind = 2 * type + (white ? 1 : 0)
+// and the key sits at 64 * kind + square.
+const pieceKey = (color: number, type: number, sq: number): number =>
+  2 * (64 * (2 * type + 1 - color) + sq);
+
+function hashInto(s: SearchStack, ply: number, m: number): void {
+  const K = ZOBRIST_KEYS;
+  const b = s.boards;
+  const src = ply * BOARD_WORDS;
+  const us = s.turn[ply] as number;
+  const them = us ^ 1;
+  const from = packedFrom(m);
+  const to = packedTo(m);
+  const flag = packedFlag(m);
+  const piece = packedPiece(m);
+  let hi = (s.hashHi[ply] as number) ^ (K[2 * TURN_KEY_INDEX] as number);
+  let lo = (s.hashLo[ply] as number) ^ (K[2 * TURN_KEY_INDEX + 1] as number);
+  let k = 0;
+  const oldEp = s.ep[ply] as number;
+  if (oldEp >= 0) {
+    const file = epHashFileAt(b, src, us, oldEp);
+    if (file !== null) {
+      hi ^= K[2 * (EP_KEYS + file)] as number;
+      lo ^= K[2 * (EP_KEYS + file) + 1] as number;
+    }
+  }
+  if (flag === MoveFlag.Castle) {
+    const base = from & ~7;
+    const kingSide = (to & 7) > (from & 7);
+    k = pieceKey(us, King, from);
+    hi ^= K[k] as number;
+    lo ^= K[k + 1] as number;
+    k = pieceKey(us, Rook, to);
+    hi ^= K[k] as number;
+    lo ^= K[k + 1] as number;
+    k = pieceKey(us, King, base + (kingSide ? 6 : 2));
+    hi ^= K[k] as number;
+    lo ^= K[k + 1] as number;
+    k = pieceKey(us, Rook, base + (kingSide ? 5 : 3));
+    hi ^= K[k] as number;
+    lo ^= K[k + 1] as number;
+  } else {
+    if (flag === MoveFlag.EnPassant) {
+      k = pieceKey(them, Pawn, to + (us === Color.White ? -8 : 8));
+      hi ^= K[k] as number;
+      lo ^= K[k + 1] as number;
+    } else {
+      const half = to >> 5;
+      const mask = 1 << (to & 31);
+      for (let t = 0; t < 6; t++) {
+        if (((b[src + them * 12 + t * 2 + half] as number) & mask) !== 0) {
+          k = pieceKey(them, t, to);
+          hi ^= K[k] as number;
+          lo ^= K[k + 1] as number;
+          break;
+        }
+      }
+    }
+    k = pieceKey(us, piece, from);
+    hi ^= K[k] as number;
+    lo ^= K[k + 1] as number;
+    const promo = packedPromotion(m);
+    k = pieceKey(us, promo === 0 ? piece : promo, to);
+    hi ^= K[k] as number;
+    lo ^= K[k + 1] as number;
+  }
+  const c = ply * 4;
+  for (let i = 0; i < 4; i++) {
+    if ((s.castling[c + i] as number) >= 0 && (s.castling[c + 4 + i] as number) < 0) {
+      hi ^= K[2 * (CASTLING_KEYS + i)] as number; // a lost right toggles its key off
+      lo ^= K[2 * (CASTLING_KEYS + i) + 1] as number;
+    }
+  }
+  const newEp = s.ep[ply + 1] as number;
+  if (newEp >= 0) {
+    const file = epHashFileAt(b, src + BOARD_WORDS, them, newEp);
+    if (file !== null) {
+      hi ^= K[2 * (EP_KEYS + file)] as number;
+      lo ^= K[2 * (EP_KEYS + file) + 1] as number;
+    }
+  }
+  s.hashHi[ply + 1] = hi;
+  s.hashLo[ply + 1] = lo;
 }
 
 const shared = new SearchStack(2);
@@ -522,6 +642,27 @@ function pieceTypeAt(position: Position, square: number, color: number): number 
  * there is no piece of the side to move on `move.from`.
  */
 export function makeMove(position: Position, move: Move): Position {
+  return step(position, move, null).position;
+}
+
+/**
+ * `makeMove` that also carries the Zobrist hash: given `hash === hashPosition(position)`, returns
+ * the child position and its hash with O(1) XORs instead of a rescan of the board. This is the
+ * incremental update behind `GameState` (game.ts). The hash is trusted, not re-verified.
+ */
+export function makeMoveHashed(
+  position: Position,
+  hash: Hash64,
+  move: Move,
+): { readonly position: Position; readonly hash: Hash64 } {
+  return step(position, move, hash);
+}
+
+function step(
+  position: Position,
+  move: Move,
+  hash: Hash64 | null,
+): { readonly position: Position; readonly hash: Hash64 } {
   const us = position.turn;
   const piece = pieceTypeAt(position, move.from, us);
   if (piece < 0) throw new RangeError(`no piece of the side to move on square ${move.from}`);
@@ -529,7 +670,10 @@ export function makeMove(position: Position, move: Move): Position {
     move.flag === MoveFlag.EnPassant ||
     (move.flag !== MoveFlag.Castle && pieceTypeAt(position, move.to, us ^ 1) >= 0);
   shared.load(0, position);
+  shared.trackHash = hash !== null;
+  if (hash !== null) shared.setHash(0, hash);
   makeInto(shared, 0, packMove(move.from, move.to, move.promotion ?? 0, move.flag, piece));
+  shared.trackHash = false;
   const next = shared.boards.slice(BOARD_WORDS, BOARD_WORDS * 2);
   const rook = (i: number) => {
     const f = shared.castling[4 + i] as number;
@@ -537,15 +681,18 @@ export function makeMove(position: Position, move: Move): Position {
   };
   const ep = shared.ep[1] as number;
   return {
-    board: next,
-    turn: (us ^ 1) as Color,
-    castling: {
-      white: { kingSide: rook(0), queenSide: rook(1) },
-      black: { kingSide: rook(2), queenSide: rook(3) },
+    position: {
+      board: next,
+      turn: (us ^ 1) as Color,
+      castling: {
+        white: { kingSide: rook(0), queenSide: rook(1) },
+        black: { kingSide: rook(2), queenSide: rook(3) },
+      },
+      epSquare: ep < 0 ? null : ep,
+      halfmoveClock: piece === Pawn || isCapture ? 0 : position.halfmoveClock + 1,
+      fullmoveNumber: position.fullmoveNumber + (us === Color.Black ? 1 : 0),
     },
-    epSquare: ep < 0 ? null : ep,
-    halfmoveClock: piece === Pawn || isCapture ? 0 : position.halfmoveClock + 1,
-    fullmoveNumber: position.fullmoveNumber + (us === Color.Black ? 1 : 0),
+    hash: hash === null ? ZERO_HASH : shared.hashAt(1),
   };
 }
 

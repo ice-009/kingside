@@ -1,11 +1,13 @@
 // Position-level rules on top of move generation: legality of a position, draw-by-material,
-// and the overall game status. Threefold repetition is not here: it needs a position hash
-// history, which arrives with Zobrist hashing (#117).
+// and the overall game status. Repetition draws need the hashes of earlier positions, so they
+// are decided from a history passed to `gameStatus` (see game.ts).
 
 import { popcount32 } from "./bitboard.ts";
+import { countRepetitions, repetitionKey } from "./game.ts";
 import { attackersOfKing, isCheck, legalMoveCount, SearchStack } from "./movegen.ts";
 import type { Position } from "./position.ts";
 import { Color, PieceType } from "./types.ts";
+import { type Hash64, hashPosition } from "./zobrist.ts";
 
 export const POSITION_ISSUES = [
   "kings_adjacent",
@@ -105,16 +107,31 @@ export const GAME_STATUSES = [
   "stalemate",
   "insufficient_material",
   "fifty_move",
+  "threefold_repetition",
+  "seventy_five_move",
+  "fivefold_repetition",
 ] as const;
 export type GameStatus = (typeof GAME_STATUSES)[number];
 
 /**
- * Terminal state of `position` by the rules a single position can decide. Checkmate and
- * stalemate win over the draw claims, because a mate on move 100 is still a mate.
+ * Terminal state of `position` by the rules a game can decide. Checkmate and stalemate win over
+ * the draw rules, because a mate on move 100 is still a mate.
+ *
+ * `history` is the repetition keys of the earlier positions of the game (`GameState.history`).
+ * Without it repetitions cannot be seen. Order among draws: dead position, then the automatic
+ * ones (fivefold repetition, 75 moves: the game is over), then the claimable ones (threefold
+ * repetition, 50 moves: a player may claim, so the status reports that a draw is available).
  */
-export function gameStatus(position: Position): GameStatus {
+export function gameStatus(position: Position, history: readonly Hash64[] = []): GameStatus {
   if (legalMoveCount(position) === 0) return isCheck(position) ? "checkmate" : "stalemate";
   if (hasInsufficientMaterial(position)) return "insufficient_material";
+  const repetitions =
+    history.length === 0
+      ? 1
+      : countRepetitions(position, repetitionKey(position, hashPosition(position)), history);
+  if (repetitions >= 5) return "fivefold_repetition";
+  if (position.halfmoveClock >= 150) return "seventy_five_move";
+  if (repetitions >= 3) return "threefold_repetition";
   if (position.halfmoveClock >= 100) return "fifty_move";
   return "ongoing";
 }
