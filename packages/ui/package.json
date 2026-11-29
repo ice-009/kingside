@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./tokens.css": "./src/tokens.css",
-    "./board-tokens.css": "./src/board-tokens.css"
+    "./board-tokens.css": "./src/board-tokens.css",
+    "./shell.css": "./src/layout/shell.css"
   },
   "scripts": {
     "generate:tokens": "node scripts/generate-tokens.ts",
@@ -20,10 +21,20 @@
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@kingside/tsconfig": "workspace:*",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "happy-dom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:",
-    "@types/node": "catalog:"
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:",
+    "react-dom": "catalog:"
   }
 }

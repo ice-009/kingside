@@ -1,10 +1,21 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routes } from "./router.tsx";
 import { shellRoute } from "./shell/AppShell.tsx";
 
-afterEach(cleanup);
+// A phone-width viewport: matchMedia answers `(min-width: Nem)` against 390px.
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: Number(/([\d.]+)em/.exec(query)?.[1] ?? Number.POSITIVE_INFINITY) * 16 <= 390,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function renderAt(path: string, tree = routes) {
   render(<RouterProvider router={createMemoryRouter(tree, { initialEntries: [path] })} />);
@@ -29,12 +40,39 @@ describe("routes", () => {
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
   });
 
-  it("keeps the nav visible on every page", async () => {
+  it("keeps the nav visible on every page, with the current page marked", async () => {
     renderAt("/review");
     await screen.findByRole("heading", { name: "Game review" });
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(nav.querySelectorAll("a")).toHaveLength(4);
+    // at a phone width the shell shows the tab bar: Openings is behind "More".
+    expect(nav.querySelectorAll("a")).toHaveLength(3);
     expect(screen.getByRole("link", { name: "Review" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it.each([
+    ["/", "Home"],
+    ["/database", "Database"],
+    ["/games/42", "Database"],
+    ["/players/magnus", "Database"],
+  ])("%s highlights %s", async (path, label) => {
+    renderAt(path);
+    await screen.findByRole("heading", { level: 1 });
+    const current = screen
+      .getAllByRole("link")
+      .filter((a) => a.getAttribute("aria-current") === "page");
+    expect(current.map((a) => a.textContent)).toEqual([label]);
+  });
+
+  it("highlights nothing on the 404 page", async () => {
+    renderAt("/no/such/page");
+    await screen.findByRole("heading", { name: "Page not found" });
+    expect(screen.queryAllByRole("link").some((a) => a.hasAttribute("aria-current"))).toBe(false);
+  });
+
+  it("reaches Openings through More on a phone", async () => {
+    renderAt("/openings");
+    await screen.findByRole("heading", { level: 1, name: "Openings" });
+    expect(screen.getByRole("button", { name: "More" }).getAttribute("data-active")).toBe("true");
   });
 
   it("renders the error boundary when a loader throws, keeping the shell", async () => {

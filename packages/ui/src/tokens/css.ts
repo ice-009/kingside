@@ -9,6 +9,7 @@ import {
   lineHeight,
   numeric,
   radius,
+  size,
   space,
   zIndex,
 } from "./scales.ts";
@@ -42,6 +43,7 @@ function rootBlock(): string {
     ...group("numeric", numeric),
     ...group("space", space),
     ...group("radius", radius),
+    ...group("size", size),
     ...group("z", zIndex),
     ...group("duration", duration),
     ...group("ease", easing),
