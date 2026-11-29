@@ -205,10 +205,109 @@ jobs:
         if: always()
         run: docker compose --profile '*' down --volumes --remove-orphans
 
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out (full history, so Turborepo can diff against the base branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6 # version comes from "packageManager" in package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install (lockfile must be up to date)
+        run: pnpm install --frozen-lockfile
+
+      # Same cache policy as the workspace job: everyone restores, only main saves.
+      - name: Restore Turborepo cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-e2e-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-e2e-${{ runner.os }}-
+            turbo-${{ runner.os }}-
+
+      # The browser binaries (~150 MB) are keyed by the Playwright version: a new
+      # version means new browser builds, the same version always means the same files.
+      - name: Read the Playwright version
+        id: playwright
+        working-directory: apps/web
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Playwright browsers
+        id: browsers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      # The OS libraries (fonts, libnss, ...) live outside the cached folder, so they
+      # are installed on every run; the browser download is skipped on a cache hit.
+      - name: Install browsers and system libraries
+        if: steps.browsers.outputs.cache-hit != 'true'
+        working-directory: apps/web
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Install system libraries only (browsers restored from cache)
+        if: steps.browsers.outputs.cache-hit == 'true'
+        working-directory: apps/web
+        run: pnpm exec playwright install-deps chromium
+
+      - name: Save Playwright browsers (main only)
+        if: steps.browsers.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      # Turborepo builds the web app (and the packages it depends on) first, then runs
+      # Playwright against `vite preview` of that build. On PRs only when the web app or
+      # something it depends on changed; main and the merge queue always run it.
+      - name: Build the web app and run the end-to-end tests
+        env:
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+          TURBO_SCM_BASE: origin/${{ github.base_ref }}
+        run: |
+          if [ "$IS_PR" = "true" ]; then
+            pnpm turbo run e2e --affected
+          else
+            pnpm turbo run e2e
+          fi
+
+      - name: Save Turborepo cache (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-e2e-${{ runner.os }}-${{ github.sha }}
+
+      # Uploaded even on success: a test that passed on its retry leaves a trace here,
+      # and a flaky test should be looked at before it becomes a failing one.
+      - name: Upload Playwright report and traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
   ci:
     name: ci
     if: always()
-    needs: [repo-lint, workspace, rust, dev-stack]
+    needs: [repo-lint, workspace, rust, dev-stack, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

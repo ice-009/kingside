@@ -46,6 +46,7 @@ pnpm install              # install every workspace (pnpm refuses releases young
 pnpm typecheck            # turbo run typecheck across all workspaces
 pnpm lint                 # turbo run lint (Biome, from #37)
 pnpm test                 # turbo run test (Vitest, from #40)
+pnpm e2e                  # build the web app, then Playwright against `vite preview` (first: pnpm --filter @kingside/web exec playwright install chromium)
 pnpm check:workspaces     # the planned layout still exists
 pnpm --filter @kingside/api start   # run one workspace's script
 ```

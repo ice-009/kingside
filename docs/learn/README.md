@@ -22,3 +22,4 @@ Kingside is built in the open as a way to learn system design on a real product.
 | 0017 | [Persistent (immutable) data structures: structural sharing, stable ids and op logs](0017-persistent-data-structures.md) | #85 |
 | 0019 | [Responsive layout architecture: one React tree, three navigation shapes](0019-responsive-layout-architecture.md) | #195 |
 | 0020 | [Reproducible development environments: containers, parity, volumes, health checks, digests](0020-reproducible-development-environments.md) | #99 |
+| 0023 | [End-to-end testing: what only a real browser catches, and keeping it from flaking](0023-end-to-end-testing.md) | #43, #71 |
