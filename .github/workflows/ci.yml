@@ -168,10 +168,47 @@ jobs:
       - name: Dependency policy (licences, advisories, bans, sources)
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
 
+  dev-stack:
+    name: dev-stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node (the scripts are plain TypeScript run by Node)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Compose policy (pinned digests, loopback ports, health checks)
+        run: node scripts/check-compose.ts
+
+      - name: Start the stack and wait until every service is healthy
+        # `--wait` treats a container that exited (even with 0) as a failure, so the
+        # one-shot bucket job runs in a second step instead of in the waited set.
+        run: |
+          docker compose up --detach --wait --wait-timeout 180 postgres meilisearch minio
+          docker compose up minio-init
+
+      - name: Check each service really works
+        run: node scripts/dev-stack-health.ts
+
+      - name: Build and run the position-index placeholder image
+        run: docker compose --profile index run --rm --build position-index
+
+      - name: Show service logs when something failed
+        if: failure()
+        run: docker compose --profile '*' logs --no-color --tail 100
+
+      - name: Tear down
+        if: always()
+        run: docker compose --profile '*' down --volumes --remove-orphans
+
   ci:
     name: ci
     if: always()
-    needs: [repo-lint, workspace, rust]
+    needs: [repo-lint, workspace, rust, dev-stack]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

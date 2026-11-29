@@ -39,7 +39,7 @@ Epics track a theme and list their child issues as sub-issues.
 
 ## Local setup
 
-Requirements: Node 26 (see `.nvmrc`) and pnpm 12 (`npm i -g pnpm@12.21.0`). Rust is installed with [rustup](https://rustup.rs) and `rust-toolchain.toml` pins the version. Docker arrives later in M0.
+Requirements: Node 26 (see `.nvmrc`) and pnpm 12 (`npm i -g pnpm@12.21.0`). Rust is installed with [rustup](https://rustup.rs) and `rust-toolchain.toml` pins the version. For the backing services (Postgres, Meilisearch, MinIO) install [Docker](https://docs.docker.com/get-docker/) with Compose v2.
 
 ```sh
 pnpm install              # install every workspace (pnpm refuses releases younger than 14 days)
@@ -51,6 +51,27 @@ pnpm --filter @kingside/api start   # run one workspace's script
 ```
 
 Shared tool versions live in the `catalog:` section of `pnpm-workspace.yaml`; packages reference them as `"typescript": "catalog:"`. Every package's `tsconfig.json` extends a preset from `packages/tsconfig`.
+
+### Backing services (Docker Compose)
+
+`compose.yaml` starts Postgres 18, Meilisearch and MinIO (plus a one-shot job that creates the S3 bucket). Credentials are dev-only and public, and every port is bound to `127.0.0.1`.
+
+```sh
+cp .env.example .env      # optional: the same dev-only defaults are built into compose.yaml
+pnpm dev:up               # start and wait until every service is healthy
+pnpm dev:health           # prove each one works (extension, search health, bucket)
+pnpm dev:down             # stop; data stays in named volumes
+pnpm dev:reset            # stop, DELETE all local data, start fresh (re-runs init SQL)
+```
+
+| Service | URL on your machine | Dev credentials |
+| --- | --- | --- |
+| Postgres 18 | `postgres://kingside:kingside_dev_only@127.0.0.1:5432/kingside` (tests: database `kingside_test`) | see `.env.example` |
+| Meilisearch | <http://127.0.0.1:7700> | master key in `.env.example` |
+| MinIO S3 API | <http://127.0.0.1:9000>, bucket `kingside-dev` | `kingside_dev` / see `.env.example` |
+| MinIO console | <http://127.0.0.1:9001> | same as above |
+
+The position-index service is a placeholder, so it sits behind a profile: `docker compose --profile index run --rm position-index` builds the image and prints its version. `apps/api/.env.example` already lists matching `DATABASE_URL` and S3 variables. Images are pinned by version and digest; `pnpm check:compose` enforces that, and Dependabot proposes bumps.
 
 ### Rust
 
