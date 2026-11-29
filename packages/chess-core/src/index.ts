@@ -65,6 +65,7 @@ export {
   type UciOptions,
 } from "./notation.ts";
 export { type DivideEntry, perft, perftDivide } from "./perft.ts";
+export * as pgn from "./pgn/index.ts";
 export {
   NO_CASTLING,
   type Position,
