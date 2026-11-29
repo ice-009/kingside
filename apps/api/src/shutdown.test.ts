@@ -3,18 +3,28 @@ import { buildServer } from "./server.ts";
 import { createShutdown } from "./shutdown.ts";
 import { testConfig } from "./test-helpers.ts";
 
+/**
+ * A server with one slow route. `started` resolves once the handler is running, so
+ * tests can send the shutdown signal while a request is genuinely in flight instead
+ * of guessing with a sleep (a fixed sleep was flaky on loaded CI runners, #384).
+ */
 function slowServer(delayMs: number) {
+  let markStarted: () => void = () => {};
+  const started = new Promise<void>((resolve) => {
+    markStarted = resolve;
+  });
   const app = buildServer(testConfig(), {
     modules: [
       async (v1) => {
         v1.get("/slow", async () => {
+          markStarted();
           await new Promise((resolve) => setTimeout(resolve, delayMs));
           return { done: true };
         });
       },
     ],
   });
-  return app;
+  return { app, started };
 }
 
 describe("createShutdown", () => {
@@ -28,12 +38,12 @@ describe("createShutdown", () => {
   });
 
   it("lets an in-flight request finish before exiting", async () => {
-    const app = slowServer(200);
+    const { app, started } = slowServer(200);
     const address = await app.listen({ host: "127.0.0.1", port: 0 });
     const exit = vi.fn();
 
     const inFlight = fetch(`${address}/v1/slow`);
-    await new Promise((resolve) => setTimeout(resolve, 50)); // request is now being handled
+    await started; // the handler is running, so the request is in flight
     const closing = createShutdown(app, { timeoutMs: 5_000, exit })("SIGTERM");
 
     const response = await inFlight;
@@ -44,12 +54,12 @@ describe("createShutdown", () => {
   });
 
   it("forces a non-zero exit when draining takes too long", async () => {
-    const app = slowServer(1_000);
+    const { app, started } = slowServer(1_000);
     const address = await app.listen({ host: "127.0.0.1", port: 0 });
     const exit = vi.fn();
 
     const inFlight = fetch(`${address}/v1/slow`).catch(() => undefined);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await started;
     const closing = createShutdown(app, { timeoutMs: 100, exit })("SIGTERM");
 
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(1), { timeout: 2_000 });

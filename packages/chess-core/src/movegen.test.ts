@@ -363,5 +363,7 @@ describe("random playouts keep the invariants", () => {
         }
       }
     }
-  });
+    // 9,600 plies with a FEN round trip each: well under a second locally, but loaded CI
+    // runners can be several times slower than the 5 s default allows (#384).
+  }, 30_000);
 });
