@@ -18,3 +18,4 @@ Kingside is built in the open as a way to learn system design on a real product.
 | 0013 | [Hashing for identity: Zobrist keys, XOR algebra and the birthday bound](0013-hashing-for-identity.md) | #117 |
 | 0014 | [Design systems as an API: tokens, themes and contrast](0014-design-tokens-and-contrast.md) | #160 |
 | 0015 | [Anatomy of a production HTTP service: config, logging, shutdown and errors](0015-anatomy-of-a-production-http-service.md) | #79 |
+| 0016 | [Parsing and serialising a human notation: SAN, LAN and UCI](0016-parsing-and-serialising-notation.md) | #81 |
