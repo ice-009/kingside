@@ -20,3 +20,4 @@ Kingside is built in the open as a way to learn system design on a real product.
 | 0015 | [Anatomy of a production HTTP service: config, logging, shutdown and errors](0015-anatomy-of-a-production-http-service.md) | #79 |
 | 0016 | [Parsing and serialising a human notation: SAN, LAN and UCI](0016-parsing-and-serialising-notation.md) | #81 |
 | 0019 | [Responsive layout architecture: one React tree, three navigation shapes](0019-responsive-layout-architecture.md) | #195 |
+| 0020 | [Reproducible development environments: containers, parity, volumes, health checks, digests](0020-reproducible-development-environments.md) | #99 |

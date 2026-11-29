@@ -1,0 +1,10 @@
+# Keep the build context small and stop local state leaking into images.
+.git
+**/node_modules
+**/target
+**/dist
+**/.turbo
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example

@@ -20,7 +20,12 @@
     "check": "biome check .",
     "format": "biome format --write .",
     "lint:fix": "biome check --write .",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:compose": "node scripts/check-compose.ts",
+    "dev:up": "docker compose up --detach --wait postgres meilisearch minio && docker compose up minio-init",
+    "dev:down": "docker compose --profile '*' down --remove-orphans",
+    "dev:reset": "docker compose --profile '*' down --volumes --remove-orphans && pnpm dev:up",
+    "dev:health": "node scripts/dev-stack-health.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

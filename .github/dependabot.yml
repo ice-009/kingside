@@ -10,5 +10,32 @@ updates:
       - "type: chore"
       - "area: ci"
 
+  # Image tags and digests move together: Dependabot bumps both in one PR, and
+  # waits `cooldown` days after a release so a fresh (possibly compromised)
+  # image is never proposed.
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: "chore"
+    labels:
+      - "type: chore"
+      - "area: infra"
+
+  - package-ecosystem: "docker"
+    directory: "/services/position-index"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: "chore"
+    labels:
+      - "type: chore"
+      - "area: infra"
+
   # npm and cargo entries are added together with the monorepo in M0
   # (no package.json or Cargo.toml exists yet).
