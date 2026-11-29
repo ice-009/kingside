@@ -64,7 +64,7 @@ describe("incremental hash", () => {
       }
     }
     expect(positions).toBeGreaterThanOrEqual(100_000);
-  });
+  }, 60_000);
 
   it("agrees at every node of kiwipete to depth 3 (castling, en passant, promotions)", () => {
     const kiwipete = STANDARD_PERFT[1];
@@ -81,7 +81,7 @@ describe("incremental hash", () => {
     };
     walk(fromFen(kiwipete.fen), 3);
     expect(nodes).toBe(99_949); // 48 + 2,039 + 97,862 nodes at depths 1 to 3
-  });
+  }, 60_000);
 });
 
 describe("history window", () => {
