@@ -20,6 +20,7 @@
     "./notation": "./src/notation.ts",
     "./perft": "./src/perft.ts",
     "./rules": "./src/rules.ts",
+    "./pgn": "./src/pgn/index.ts",
     "./tree": "./src/tree/index.ts",
     "./types": "./src/types.ts",
     "./zobrist": "./src/zobrist.ts"

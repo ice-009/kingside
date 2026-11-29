@@ -1,0 +1,14 @@
+[Event "Illegal move mid-game"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Qxh7 Nf6 5. O-O 1-0
+
+[Event "Illegal move inside a variation"]
+[Result "*"]
+
+1. e4 e5 (1... c5 2. Ke5 Nf6) 2. Nf3 *
+
+[Event "Good game after the bad ones"]
+[Result "1-0"]
+
+1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0
