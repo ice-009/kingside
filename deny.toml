@@ -15,6 +15,8 @@ allow = [
   "BSD-3-Clause",
   "ISC",
   "Zlib",
+  "0BSD", # pulled in by fjall (varint-rs); permissive public-domain-equivalent
+  "BSL-1.0", # pulled in by fjall (xxhash-rust); permissive, GPL-compatible
   "CC0-1.0",
   "Unicode-3.0",
   "MPL-2.0",

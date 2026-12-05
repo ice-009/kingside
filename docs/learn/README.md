@@ -12,6 +12,7 @@ Kingside is built in the open as a way to learn system design on a real product.
 | 0006 | [API contracts, caching, pagination and idempotency](0006-api-design.md) | #75 |
 | 0007 | [Capacity planning, SPOFs and cost as a constraint](0007-capacity-planning.md) | #133 |
 | 0008 | [Board representations: mailbox, 0x88 and bitboards](0008-board-representations.md) | #69, #77 |
+| 0009 | [LSM trees vs B-trees, posting-list encodings and honest benchmarking](0009-storage-engines-and-benchmarking.md) | #92 |
 | 0010 | [Single-page apps: routing, code splitting and cross-origin isolation](0010-single-page-app-architecture.md) | #22 |
 | 0011 | [CI as a distributed build system](0011-ci-as-a-build-system.md) | #63 |
 | 0012 | [Move generation, pins and perft](0012-move-generation.md) | #73, #143 |

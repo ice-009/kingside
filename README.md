@@ -390,7 +390,7 @@ stored:    0x0D                       one byte instead of "e4 " in a text file
 
 ### Position index
 
-**Planned** (epic #2); the storage engine is chosen by benchmark in #92. The design follows Lichess's open-source [lila-openingexplorer](https://github.com/lichess-org/lila-openingexplorer).
+**Planned** (epic #2); the storage engine was chosen by the benchmark in #92 ([ADR 0008](docs/adr/0008-position-index-storage-engine.md)). The design follows Lichess's open-source [lila-openingexplorer](https://github.com/lichess-org/lila-openingexplorer).
 
 ```mermaid
 flowchart LR
@@ -612,6 +612,7 @@ kingside/
 │   └── tsconfig/            shared TypeScript presets: base, library, node, react-app             (built)
 ├── services/
 │   ├── position-index/      Rust crate kingside-position-index                                    (placeholder, #92)
+│   │   └── bench/           Rust crate kingside-position-index-bench: storage-engine benchmark (#92)
 │   └── ingest/              Rust crate kingside-ingest                                            (placeholder, #16)
 ├── scripts/                 repo scripts, e.g. check-workspaces.ts (asserts the layout above)
 ├── test/                    shared Vitest config factory, test helpers, fixtures
@@ -660,7 +661,7 @@ Versions are pinned exactly, and only to releases at least 14 days old (pnpm enf
 | API | Fastify + zod + OpenAPI 3.1 | n/a | Decided (ADR 0006) |
 | Internal RPC | gRPC with `tonic` | n/a | Decided (ADR 0006) |
 | Database | Postgres | n/a | Planned (#13) |
-| Position index | RocksDB (to be confirmed by benchmark) | n/a | Planned (#92) |
+| Position index | RocksDB (confirmed by [benchmark 0001](docs/benchmarks/0001-position-index-storage.md), ADR 0008) | n/a | Planned (#96) |
 | Engine | Stockfish (WASM in browsers, native on desktop and mobile) | n/a | Planned (#82, #132, #284) |
 | End-to-end tests | Playwright | n/a | Planned (#43) |
 | Releases | Changesets | n/a | Planned (#49) |
@@ -779,6 +780,33 @@ pnpm install
 | `cargo test --workspace` | Rust tests |
 | `cargo deny check` | Rust dependency licences, advisories and sources |
 
+### Running the position-index storage benchmark
+
+Spike #92 compares storage engines for the position index. The harness is the `services/position-index/bench` crate; the results and the decision are in [`docs/benchmarks/0001-position-index-storage.md`](docs/benchmarks/0001-position-index-storage.md). Nothing is downloaded by `cargo test`; the data step below is manual.
+
+```sh
+# 1. Data: any Lichess standard dump (CC0). Put it outside the repo.
+mkdir -p ~/Developer/kingside-data && cd ~/Developer/kingside-data
+curl -O https://database.lichess.org/standard/lichess_db_standard_rated_2014-12.pgn.zst
+
+# 2. Replay the first N games once; writes a sorted (position -> game ids) dataset
+cargo run --release -p kingside-position-index-bench -- prepare \
+  --pgn ~/Developer/kingside-data/lichess_db_standard_rated_2014-12.pgn.zst \
+  --games 1000000 --out ~/Developer/kingside-data/positions.dat
+
+# 3. Benchmark one engine (rocksdb | redb | fjall | sqlite | sortedfile)
+cargo run --release -p kingside-position-index-bench -- bench \
+  --engine redb --data ~/Developer/kingside-data/positions.dat --db ~/Developer/kingside-data/db-redb
+
+# 4. Posting-list encodings (delta+varint vs roaring vs zstd vs Elias-Fano size)
+cargo run --release -p kingside-position-index-bench -- encodings --data ~/Developer/kingside-data/positions.dat
+
+# Self-check: every lookup equals a brute-force scan on 1,000 generated games
+cargo run --release -p kingside-position-index-bench -- selfcheck
+```
+
+RocksDB compiles a C++ library, so it is behind a Cargo feature that CI does not build: add `--features rocksdb`. On macOS `bindgen` also needs libclang: `export DYLD_FALLBACK_LIBRARY_PATH=/Library/Developer/CommandLineTools/usr/lib` (Xcode command line tools) before the first build. Flags: `--encoding varint|roaring`, `--append-games N` (games held back and appended incrementally, default 10,000), `--cache-mb M` (default 1024), `--passes K` (warm passes, default 3), and `--max-ply P` on `prepare`.
+
 ## Roadmap
 
 Seven milestones; M2 is the first public release. Counts are open issues on 2026-11-28; the dates are current targets and will be revisited when M0 ends.
@@ -836,6 +864,7 @@ Decisions are recorded as ADRs in [`docs/adr/`](docs/adr/0001-record-architectur
 | [0005](docs/adr/0005-app-store-distribution.md) | App Store distribution: an App Store exception for our own code, DCO for contributors, Stockfish shipped as Lichess does, legal sign-off before submission | Accepted |
 | [0006](docs/adr/0006-api-style.md) | API: REST + OpenAPI generated from zod, `/v1`, RFC 9457 errors, cursor pagination, idempotency keys, gRPC internally | Accepted |
 | [0007](docs/adr/0007-hosting-topology.md) | Hosting: one Hetzner AX42 behind Cloudflare, WAL backups to another datacentre, RPO 5 min, RTO about 4 h | Accepted |
+| [0008](docs/adr/0008-position-index-storage-engine.md) | Position index: RocksDB with delta+varint posting lists and a merge operator (measured in [benchmark 0001](docs/benchmarks/0001-position-index-storage.md)) | Accepted |
 
 ## Data sources and licensing
 
