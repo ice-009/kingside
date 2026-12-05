@@ -1,0 +1,31 @@
+[Event "Lichess style"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "?"]
+[White "?"]
+[Black "?"]
+[Result "1-0"]
+
+1. e4 { [%eval 0.17] [%clk 0:03:00] } 1... c5 { [%eval 0.35] [%clk 0:02:59] }
+2. Nf3 { [%eval #3] [%clk 0:02:58] good } 1-0
+
+[Event "chess.com style"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "?"]
+[White "?"]
+[Black "?"]
+[Result "*"]
+
+1. d4 { [%clk 0:09:58.7] } 1... d5 { [%clk 0:09:57.1] } 2. c4
+{ [%cal Gc4d5,Rb1c3] [%csl Rd4,Gd5] [%emt 0:00:03] [%foo bar] hello } *
+
+[Event "malformed commands"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "?"]
+[White "?"]
+[Black "?"]
+[Result "*"]
+
+1. e4 { [%clk soon] [%eval abc] [%cal Zz9] text } *

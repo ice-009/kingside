@@ -3,34 +3,11 @@
 import { describe, expect, it } from "vitest";
 import type { Move } from "../move.ts";
 import { movesEqual } from "../move.ts";
-import { legalMoves, makeMove } from "../movegen.ts";
-import { moveToSan } from "../notation.ts";
-import { type Position, startingPosition } from "../position.ts";
 import { mainline, toJSON } from "../tree/index.ts";
 import { PgnReader, parsePgn } from "./parser.ts";
+import { type RandomGame, randomGame, seededRng } from "./random.ts";
 
-interface Generated {
-  readonly moves: readonly Move[];
-  readonly sans: readonly string[];
-}
-
-function randomGame(rand: () => number, maxPlies: number): Generated {
-  let pos: Position = startingPosition();
-  const moves: Move[] = [];
-  const sans: string[] = [];
-  const plies = Math.floor(rand() * maxPlies);
-  for (let i = 0; i < plies; i++) {
-    const legal = legalMoves(pos);
-    if (legal.length === 0) break;
-    const m = legal[Math.floor(rand() * legal.length)] as Move;
-    sans.push(moveToSan(pos, m));
-    moves.push(m);
-    pos = makeMove(pos, m);
-  }
-  return { moves, sans };
-}
-
-function toPgn(g: Generated, result: string, style: number): string {
+function toPgn(g: RandomGame, result: string, style: number): string {
   let out = `[Event "Random"]\n[Result "${result}"]\n\n`;
   g.sans.forEach((san, i) => {
     if (i % 2 === 0) out += `${i / 2 + 1}.${style === 0 ? " " : ""}`;
@@ -38,18 +15,6 @@ function toPgn(g: Generated, result: string, style: number): string {
     if (style === 1 && i % 10 === 9) out += "\n";
   });
   return `${out}${result}\n`;
-}
-
-/** Deterministic PRNG (mulberry32): a failure reproduces from its seed. */
-function seededRng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 describe("PGN round trip over random games", () => {
