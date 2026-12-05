@@ -1,7 +1,11 @@
 name: PR title
 
+# `pull_request`, not `pull_request_target`: this job only reads the PR title, so it never needs
+# the base repository's token and secrets that `pull_request_target` hands to the run. GitHub
+# now blocks `pull_request_target` on public repositories by default for exactly that reason
+# (https://gh.io/securely-using-pull_request_target). `edited` re-runs the check after a retitle.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
