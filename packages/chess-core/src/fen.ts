@@ -36,6 +36,19 @@ export interface FenError {
 const fail = (code: FenErrorCode, field: number, message: string, at: number | null = null) =>
   err<FenError>({ code, field, at, message });
 
+/**
+ * A problem that lenient mode fixed instead of rejecting. `code` and `field` are exactly what
+ * strict mode would have returned as the error; `message` says what was wrong and what was done.
+ */
+export interface FenRepair {
+  readonly code: FenErrorCode;
+  readonly field: number;
+  readonly message: string;
+}
+
+/** Where repairs go while parsing: an array in lenient mode, `null` in strict mode. */
+type Repairs = FenRepair[] | null;
+
 const PIECE_LETTERS = "pnbrqk";
 export const STANDARD_START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -113,7 +126,42 @@ function outermostRook(board: Board, color: Color, king: Coord, side: "k" | "q")
   return null;
 }
 
-function parseCastling(text: string, board: Board): Result<CastlingRights, FenError> {
+/** The right one castling letter grants, or why it grants nothing. */
+function castlingRight(
+  ch: string,
+  board: Board,
+): { color: Color; key: "kingSide" | "queenSide"; rook: Coord } | string {
+  if (!/^[a-hA-H]$|^[kqKQ]$/.test(ch)) return `unexpected character '${ch}'`;
+  const color = ch === ch.toUpperCase() ? Color.White : Color.Black;
+  const lower = ch.toLowerCase();
+  const king = kingFile(board, color);
+  if (king === null) return `'${ch}' but the king is not on its back rank`;
+  const fileIndex = FILE_NAMES.indexOf(lower);
+  let rook: Coord | null;
+  let kingSide: boolean;
+  if (fileIndex >= 0) {
+    rook = isPiece(board, fileIndex, color === Color.White ? 0 : 7, color, PieceType.Rook)
+      ? fileIndex
+      : null;
+    kingSide = fileIndex > king;
+  } else {
+    kingSide = lower === "k";
+    rook = outermostRook(board, color, king, kingSide ? "k" : "q");
+  }
+  if (rook === null || rook === king) return `'${ch}' has no matching rook`;
+  return { color, key: kingSide ? "kingSide" : "queenSide", rook };
+}
+
+/**
+ * Strict: any bad letter rejects the field. Lenient: a bad letter (stale right whose rook has
+ * moved, duplicate, junk character) is dropped and recorded, and the other letters still count.
+ * Lenient never *adds* a right, so it cannot make castling legal that the writer did not claim.
+ */
+function parseCastling(
+  text: string,
+  board: Board,
+  repairs: Repairs,
+): Result<CastlingRights, FenError> {
   const rights = {
     white: { kingSide: null, queenSide: null },
     black: { kingSide: null, queenSide: null },
@@ -122,36 +170,22 @@ function parseCastling(text: string, board: Board): Result<CastlingRights, FenEr
     black: { kingSide: Coord | null; queenSide: Coord | null };
   };
   if (text === "-") return ok(rights);
-  if (text.length === 0 || text.length > 4)
+  if (repairs === null && text.length > 4)
     return fail("invalid_castling", 2, `bad castling field '${text}'`);
   for (let i = 0; i < text.length; i++) {
     const ch = text[i] as string;
-    const color = ch === ch.toUpperCase() ? Color.White : Color.Black;
-    const lower = ch.toLowerCase();
-    const side = color === Color.White ? rights.white : rights.black;
-    const king = kingFile(board, color);
-    const fileIndex = FILE_NAMES.indexOf(lower);
-    if (!/^[a-hA-H]$|^[kqKQ]$/.test(ch))
-      return fail("invalid_castling", 2, `unexpected character '${ch}'`, i);
-    if (king === null)
-      return fail("invalid_castling", 2, `'${ch}' but the king is not on its back rank`, i);
-    let rook: Coord | null;
-    let kingSide: boolean;
-    if (fileIndex >= 0) {
-      rook = isPiece(board, fileIndex, color === Color.White ? 0 : 7, color, PieceType.Rook)
-        ? fileIndex
-        : null;
-      kingSide = fileIndex > king;
+    const right = castlingRight(ch, board);
+    let problem: string | null = null;
+    if (typeof right === "string") {
+      problem = right;
     } else {
-      kingSide = lower === "k";
-      rook = outermostRook(board, color, king, kingSide ? "k" : "q");
+      const side = right.color === Color.White ? rights.white : rights.black;
+      if (side[right.key] !== null) problem = `duplicate castling right '${ch}'`;
+      else side[right.key] = right.rook;
     }
-    if (rook === null || rook === king)
-      return fail("invalid_castling", 2, `'${ch}' has no matching rook`, i);
-    const key = kingSide ? "kingSide" : "queenSide";
-    if (side[key] !== null)
-      return fail("invalid_castling", 2, `duplicate castling right '${ch}'`, i);
-    side[key] = rook;
+    if (problem === null) continue;
+    if (repairs === null) return fail("invalid_castling", 2, problem, i);
+    repairs.push({ code: "invalid_castling", field: 2, message: `${problem}; right dropped` });
   }
   return ok(rights);
 }
@@ -193,19 +227,56 @@ function parseCounter(text: string, min: number): number | null {
   return n >= min ? n : null;
 }
 
-/** Parses FEN, X-FEN and Shredder-FEN. Never throws; failures are `{ ok: false, error }`. */
-export function parseFen(fen: string): Result<Position, FenError> {
+/** Values lenient mode uses for missing trailing fields: side, castling, ep, halfmove, fullmove. */
+const DEFAULT_FIELDS = ["w", "-", "-", "0", "1"] as const;
+
+/**
+ * - `"strict"` (default): the input must be a complete, consistent FEN. Use it for data Kingside
+ *   wrote itself, and anywhere a silent fix would hide a bug.
+ * - `"lenient"`: also accept what real-world tools and people write, as long as the fix cannot
+ *   invent information. See `repairFen` for exactly what is repaired.
+ */
+export type FenParseMode = "strict" | "lenient";
+
+export interface ParseFenOptions {
+  readonly mode?: FenParseMode;
+}
+
+/**
+ * The single parser behind both modes. With `repairs === null` every problem is an error; with an
+ * array, the problems that have a safe fix are fixed and recorded there instead. Placement errors
+ * are never repaired: a wrong board is a different position, not a sloppy spelling of this one.
+ */
+function parse(fen: string, repairs: Repairs): Result<Position, FenError> {
   const trimmed = fen.trim();
-  const fields = trimmed === "" ? [] : trimmed.split(/\s+/);
+  const separator = repairs === null ? /\s+/ : /[\s_]+/;
+  const fields = trimmed === "" ? [] : trimmed.split(separator);
+  if (repairs !== null && fields.length >= 1 && fields.length < 6) {
+    const filled = DEFAULT_FIELDS.slice(fields.length - 1);
+    repairs.push({
+      code: "wrong_field_count",
+      field: fields.length,
+      message: `found ${fields.length} of 6 fields; filled in '${filled.join(" ")}'`,
+    });
+    fields.push(...filled);
+  } else if (repairs !== null && fields.length === 6 && /_/.test(trimmed)) {
+    // Lichess analysis URLs write FEN with underscores; strict mode sees one long field.
+    repairs.push({
+      code: "wrong_field_count",
+      field: 1,
+      message: "fields separated by '_'; read as spaces",
+    });
+  }
   if (fields.length !== 6) {
-    // `field` points at the first missing field, or at the first unexpected extra one.
+    // `field` points at the first missing field, or at the first unexpected extra one. Lenient
+    // mode still rejects extra fields: with seven or more we cannot tell which six are the FEN.
     return fail(
       "wrong_field_count",
       Math.min(fields.length, 6),
       `expected 6 fields, found ${fields.length}`,
     );
   }
-  const [placement, side, castlingText, epText, halfText, fullText] = fields as [
+  const [placement, sideText, castlingText, epText, halfText, fullText] = fields as [
     string,
     string,
     string,
@@ -215,27 +286,99 @@ export function parseFen(fen: string): Result<Position, FenError> {
   ];
   const board = parsePlacement(placement);
   if (!board.ok) return board;
+
+  let side = sideText;
+  if (repairs !== null && (side === "W" || side === "B")) {
+    side = side.toLowerCase();
+    repairs.push({
+      code: "invalid_side_to_move",
+      field: 1,
+      message: `side to move '${sideText}' read as '${side}'`,
+    });
+  }
   if (side !== "w" && side !== "b")
-    return fail("invalid_side_to_move", 1, `expected 'w' or 'b', found '${side}'`);
+    return fail("invalid_side_to_move", 1, `expected 'w' or 'b', found '${sideText}'`);
   const turn = side === "w" ? Color.White : Color.Black;
-  const castling = parseCastling(castlingText, board.value);
+
+  const castling = parseCastling(castlingText, board.value, repairs);
   if (!castling.ok) return castling;
+
+  let epSquare: number | null;
   const ep = parseEnPassant(epText, turn, board.value);
-  if (!ep.ok) return ep;
-  const halfmoveClock = parseCounter(halfText, 0);
-  if (halfmoveClock === null)
-    return fail("invalid_halfmove_clock", 4, `'${halfText}' is not a non-negative integer`);
-  const fullmoveNumber = parseCounter(fullText, 1);
-  if (fullmoveNumber === null)
-    return fail("invalid_fullmove_number", 5, `'${fullText}' is not a positive integer`);
+  if (ep.ok) {
+    epSquare = ep.value;
+  } else if (repairs !== null) {
+    epSquare = null;
+    repairs.push({ ...ep.error, message: `${ep.error.message}; en passant square dropped` });
+  } else {
+    return ep;
+  }
+
+  // Lenient mode only repairs a counter that is a number with a bad value (`-1`, `0`). Text that
+  // is not a number at all (`bm` in `... - - bm Ke2;`, an EPD operation) means these fields are
+  // probably not counters, so that stays an error rather than being silently replaced.
+  const repairable = (text: string) => repairs !== null && /^-?\d{1,9}$/.test(text);
+  let halfmoveClock = parseCounter(halfText, 0);
+  if (halfmoveClock === null) {
+    const message = `'${halfText}' is not a non-negative integer`;
+    if (!repairable(halfText)) return fail("invalid_halfmove_clock", 4, message);
+    repairs?.push({ code: "invalid_halfmove_clock", field: 4, message: `${message}; set to 0` });
+    halfmoveClock = 0;
+  }
+  let fullmoveNumber = parseCounter(fullText, 1);
+  if (fullmoveNumber === null) {
+    const message = `'${fullText}' is not a positive integer`;
+    if (!repairable(fullText)) return fail("invalid_fullmove_number", 5, message);
+    repairs?.push({ code: "invalid_fullmove_number", field: 5, message: `${message}; set to 1` });
+    fullmoveNumber = 1;
+  }
   return ok({
     board: board.value,
     turn,
     castling: castling.value,
-    epSquare: ep.value,
+    epSquare,
     halfmoveClock,
     fullmoveNumber,
   });
+}
+
+/**
+ * Parses FEN, X-FEN and Shredder-FEN. Never throws; failures are `{ ok: false, error }`.
+ * Strict by default; pass `{ mode: "lenient" }` to accept sloppy input (see `repairFen`, which
+ * also tells you what was fixed).
+ */
+export function parseFen(fen: string, options: ParseFenOptions = {}): Result<Position, FenError> {
+  if (options.mode !== "lenient") return parse(fen, null);
+  const repaired = repairFen(fen);
+  return repaired.ok ? ok(repaired.value.position) : repaired;
+}
+
+export interface RepairedFen {
+  readonly position: Position;
+  /** What strict mode would have rejected, in field order. Empty when the FEN was already valid. */
+  readonly repairs: readonly FenRepair[];
+}
+
+/**
+ * Lenient parse that reports its fixes. Repaired (each fix is recorded):
+ *
+ * - missing trailing fields (placement only, or EPD's four fields): filled with `w - - 0 1`
+ * - `_` between fields, as in Lichess analysis URLs
+ * - side to move `W` / `B`
+ * - castling letters with no matching rook or king, duplicates, junk: that letter is dropped
+ * - an impossible en passant square: dropped
+ * - a negative halfmove clock: 0; a fullmove number below 1 (often `0`): 1
+ *
+ * Still rejected: anything wrong in the piece placement, seven or more fields, an unknown side
+ * to move, a counter that is not a number (e.g. an EPD operation such as `bm Ke2;`). Repairing those would mean guessing the position, not reading it.
+ *
+ * Guarantees: `toFen(position)` always passes strict `parseFen`, and repairing it again finds
+ * nothing to fix (repair is idempotent).
+ */
+export function repairFen(fen: string): Result<RepairedFen, FenError> {
+  const repairs: FenRepair[] = [];
+  const parsed = parse(fen, repairs);
+  return parsed.ok ? ok({ position: parsed.value, repairs }) : parsed;
 }
 
 export type CastlingNotation = "xfen" | "shredder";
