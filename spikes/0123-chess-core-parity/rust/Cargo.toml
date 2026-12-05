@@ -1,0 +1,28 @@
+# Spike for issue #123: shakmaty (Rust) vs chess-core (TypeScript), natively and as WASM.
+# Not a member of the root Cargo workspace on purpose (the empty [workspace] below): it is
+# throwaway measurement code and must not slow down or break CI. See ../README.md.
+[package]
+name = "chess-core-parity-spike"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pgn-reader = "=0.29.1"
+shakmaty = "=0.30.2"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+serde_json = "=1.0.145"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+opt-level = 3
+strip = "symbols"
