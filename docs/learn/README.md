@@ -27,3 +27,4 @@ Kingside is built in the open as a way to learn system design on a real product.
 | 0021 | [Wrapping an imperative library in a declarative framework: refs, effects and the adapter boundary](0021-wrapping-an-imperative-library.md) | #224 |
 | 0022 | [Talking to a process over a text protocol: UCI, streaming and cancellation](0022-talking-to-a-process-over-a-text-protocol.md) | #78 |
 | 0023 | [End-to-end testing: what only a real browser catches, and keeping it from flaking](0023-end-to-end-testing.md) | #43, #71 |
+| 0027 | [One spec, many implementations: conformance vectors and canonical order](0027-one-spec-many-implementations.md) | #123 |

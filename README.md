@@ -865,6 +865,7 @@ Decisions are recorded as ADRs in [`docs/adr/`](docs/adr/0001-record-architectur
 | [0006](docs/adr/0006-api-style.md) | API: REST + OpenAPI generated from zod, `/v1`, RFC 9457 errors, cursor pagination, idempotency keys, gRPC internally | Accepted |
 | [0007](docs/adr/0007-hosting-topology.md) | Hosting: one Hetzner AX42 behind Cloudflare, WAL backups to another datacentre, RPO 5 min, RTO about 4 h | Accepted |
 | [0008](docs/adr/0008-position-index-storage-engine.md) | Position index: RocksDB with delta+varint posting lists and a merge operator (measured in [benchmark 0001](docs/benchmarks/0001-position-index-storage.md)) | Accepted |
+| [0009](docs/adr/0009-one-chess-spec-two-implementations.md) | Chess rules: chess-core (TS) in clients, shakmaty behind `kingside-chess` in Rust services, one spec in `test-vectors/` | Proposed |
 
 ## Data sources and licensing
 
