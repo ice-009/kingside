@@ -1,0 +1,58 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+import {
+  BoardThemeTable,
+  ColorTable,
+  DurationTable,
+  FontSizeTable,
+  RadiusTable,
+  SpaceTable,
+} from "./TokenTables.tsx";
+
+<Meta title="Foundations/Design tokens" />
+
+# Design tokens
+
+A token is a named design decision (`--color-text-primary`), not a value (`#1f2328`). Components
+use the names; a theme decides the values. Use the **Theme** toolbar to flip every table below
+between light and dark.
+
+The tables are generated from the TypeScript sources in `src/tokens/`, the same objects that
+produce `tokens.css`, so they cannot drift from what ships. Every foreground/background pair
+that components may use is contrast-checked against WCAG 2.2 AA in `contrast.test.ts`.
+
+## Colour (semantic)
+
+<ColorTable />
+
+## Spacing (4px grid, in rem)
+
+<SpaceTable />
+
+## Radius
+
+<RadiusTable />
+
+## Font size
+
+<FontSizeTable />
+
+## Motion duration
+
+Zeroed under `prefers-reduced-motion`.
+
+<DurationTable />
+
+## Board themes
+
+Square colours for the chessboard, one row per theme. Applied with a
+`board-theme-<name>` class on the board.
+
+<BoardThemeTable />
+
+## Guidelines
+
+- Never hard-code a colour, space or radius in a component: use a token.
+- Add a new colour as a semantic token with a job-based name, then register every pair it
+  appears in within `contrastPairs`.
+- Layout changes shape at content-driven breakpoints (768px and 1200px); see
+  **Layout / ResponsiveShell**.
