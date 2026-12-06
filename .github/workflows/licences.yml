@@ -1,0 +1,48 @@
+name: Licences (weekly)
+
+# The same check that runs on every PR (see ci.yml, job `workspace`), run on a
+# schedule against main. A PR check only sees what a PR changes. The weekly run
+# catches policy drift: a tightened allowlist, or a transitive package that a
+# merged lockfile refresh pulled in. A failing scheduled run notifies the people
+# who watch the repository's workflow failures. It is deliberately not part of
+# `ci`: it never blocks a PR.
+on:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays 05:17 UTC; off the hour so it avoids the scheduler rush
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  licences:
+    name: licences
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6 # version comes from "packageManager" in package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install (lockfile must be up to date)
+        run: pnpm install --frozen-lockfile
+
+      - name: Check dependency licences
+        run: pnpm check:licences --report licence-report.json
+
+      - name: Upload licence report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: licence-report
+          path: licence-report.json
+          if-no-files-found: ignore
+          retention-days: 90

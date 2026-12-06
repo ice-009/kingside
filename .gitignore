@@ -61,3 +61,6 @@ Thumbs.db
 !.vscode/extensions.json
 !.vscode/settings.json
 *.swp
+
+# Licence report written by `pnpm check:licences -- --report`
+licence-report.json

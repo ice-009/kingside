@@ -1,0 +1,5 @@
+{
+  "GPL-2.0-only": [
+    { "name": "banned-gpl2", "versions": ["3.0.0"], "paths": [], "license": "GPL-2.0-only" }
+  ]
+}

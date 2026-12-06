@@ -1,0 +1,19 @@
+{
+  "MIT": [{ "name": "left-pad-ish", "versions": ["1.0.0"], "paths": [], "license": "MIT" }],
+  "(MIT OR GPL-2.0-only)": [
+    {
+      "name": "dual-licensed",
+      "versions": ["2.1.0"],
+      "paths": [],
+      "license": "(MIT OR GPL-2.0-only)"
+    }
+  ],
+  "GPL-3.0-or-later": [
+    {
+      "name": "@lichess-org/chessground",
+      "versions": ["10.5.0"],
+      "paths": [],
+      "license": "GPL-3.0-or-later"
+    }
+  ]
+}

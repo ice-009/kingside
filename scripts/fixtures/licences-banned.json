@@ -1,0 +1,25 @@
+{
+  "MIT": [{ "name": "fine-package", "versions": ["1.0.0"], "paths": [], "license": "MIT" }],
+  "GPL-2.0-only": [
+    { "name": "banned-gpl2", "versions": ["3.0.0"], "paths": [], "license": "GPL-2.0-only" }
+  ],
+  "MIT AND CC-BY-NC-4.0": [
+    {
+      "name": "banned-noncommercial",
+      "versions": ["1.2.3"],
+      "paths": [],
+      "license": "MIT AND CC-BY-NC-4.0"
+    }
+  ],
+  "SEE LICENSE IN LICENSE.txt": [
+    {
+      "name": "banned-free-text",
+      "versions": ["0.1.0"],
+      "paths": [],
+      "license": "SEE LICENSE IN LICENSE.txt"
+    }
+  ],
+  "Unknown": [
+    { "name": "banned-no-licence", "versions": ["0.0.1"], "paths": [], "license": "Unknown" }
+  ]
+}

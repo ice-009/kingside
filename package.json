@@ -16,6 +16,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "check:workspaces": "node scripts/check-workspaces.ts",
+    "check:licences": "node scripts/check-licences.ts",
+    "test:scripts": "vitest run --config scripts/vitest.config.ts",
     "typecheck:scripts": "tsc -p scripts/tsconfig.json",
     "check": "biome check .",
     "format": "biome format --write .",
