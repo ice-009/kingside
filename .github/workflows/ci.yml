@@ -63,6 +63,24 @@ jobs:
       - name: Typecheck repo scripts
         run: pnpm typecheck:scripts
 
+      - name: Test repo scripts
+        run: pnpm test:scripts
+
+      # Fails when any installed npm package has a licence that cannot be combined
+      # with AGPL-3.0 (policy: scripts/licence-policy.json, docs/licences-policy.md).
+      # The report is written even on failure so a reviewer can see the whole picture.
+      - name: Check dependency licences
+        run: pnpm check:licences --report licence-report.json
+
+      - name: Upload licence report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: licence-report
+          path: licence-report.json
+          if-no-files-found: ignore
+          retention-days: 90
+
       - name: Biome (lint, format drift, import order) on the whole repo
         run: pnpm check
 
