@@ -12,6 +12,7 @@ export {
   parseEval,
   parseShapes,
 } from "./commands.ts";
+export { gameContentDiff } from "./equal.ts";
 export { PgnLexer, type PgnToken } from "./lexer.ts";
 export {
   decodePgn,
@@ -24,3 +25,12 @@ export {
   PgnReader,
   parsePgn,
 } from "./parser.ts";
+export {
+  escapeTagValue,
+  type PgnWriteOptions,
+  pgnTags,
+  ROSTER_PLACEHOLDERS,
+  SEVEN_TAG_ROSTER,
+  writePgn,
+  writePgnGames,
+} from "./writer.ts";
