@@ -1,0 +1,7 @@
+{
+  "extends": "@kingside/tsconfig/react-app.json",
+  "include": ["src"],
+  "compilerOptions": {
+    "types": ["node"]
+  }
+}

@@ -1,6 +1,10 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.7/schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
   "files": {
     "ignoreUnknown": true,
     "includes": [
@@ -25,11 +29,44 @@
     "lineWidth": 100
   },
   "javascript": {
-    "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all" }
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
   },
   "overrides": [
     {
       "includes": ["**/*.ts", "**/*.tsx", "!packages/ui/src/board/ChessgroundAdapter.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@lichess-org/chessground", "@lichess-org/chessground/**"],
+                    "message": "Import the Board component from @kingside/ui; only ChessgroundAdapter.ts may touch chessground (ADR 0004)."
+                  },
+                  {
+                    "group": ["@tauri-apps/*", "@tauri-apps/**", "@capacitor/*", "@capacitor/**"],
+                    "message": "Native SDKs belong in the app shells (apps/desktop, apps/mobile), which pass them to @kingside/platform. Shared code uses usePlatform() from @kingside/platform (#119)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/desktop/**/*.ts",
+        "apps/desktop/**/*.tsx",
+        "apps/mobile/**/*.ts",
+        "apps/mobile/**/*.tsx"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -49,19 +86,51 @@
       }
     },
     {
+      "includes": ["packages/ui/src/board/ChessgroundAdapter.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@tauri-apps/*", "@tauri-apps/**", "@capacitor/*", "@capacitor/**"],
+                    "message": "Native SDKs belong in the app shells (apps/desktop, apps/mobile), which pass them to @kingside/platform. Shared code uses usePlatform() from @kingside/platform (#119)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["packages/ui/src/board/**/*.css"],
-      "linter": { "rules": { "correctness": { "noUnknownTypeSelector": "off" } } }
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnknownTypeSelector": "off"
+          }
+        }
+      }
     }
   ],
   "assist": {
     "enabled": true,
-    "actions": { "source": { "organizeImports": "on" } }
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
   },
   "linter": {
     "enabled": true,
     "rules": {
       "preset": "recommended",
-      "a11y": { "preset": "recommended" },
+      "a11y": {
+        "preset": "recommended"
+      },
       "correctness": {
         "noUnusedImports": "error",
         "noUnusedVariables": "error",
@@ -72,8 +141,13 @@
         "useNodejsImportProtocol": "error",
         "noNonNullAssertion": "error"
       },
-      "suspicious": { "noExplicitAny": "error", "noConsole": "off" },
-      "complexity": { "useLiteralKeys": "off" }
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noConsole": "off"
+      },
+      "complexity": {
+        "useLiteralKeys": "off"
+      }
     }
   }
 }

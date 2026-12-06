@@ -1,3 +1,4 @@
+import { createWebPlatform, PlatformProvider } from "@kingside/platform";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router/dom";
@@ -13,6 +14,9 @@ if (!container) throw new Error("Missing #root element");
 
 createRoot(container).render(
   <StrictMode>
-    <RouterProvider router={createAppRouter()} />
+    {/* The one platform-specific line: desktop and mobile pass their own adapter here. */}
+    <PlatformProvider platform={createWebPlatform()}>
+      <RouterProvider router={createAppRouter()} />
+    </PlatformProvider>
   </StrictMode>,
 );

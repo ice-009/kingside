@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@kingside/api-client": "workspace:*",
+    "@kingside/platform": "workspace:*",
     "@kingside/review": "workspace:*",
     "@kingside/ui": "workspace:*",
     "react": "catalog:",
