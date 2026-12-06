@@ -273,15 +273,15 @@ jobs:
       # Turborepo builds the web app (and the packages it depends on) first, then runs
       # Playwright against `vite preview` of that build. On PRs only when the web app or
       # something it depends on changed; main and the merge queue always run it.
-      - name: Build the web app and run the end-to-end tests
+      - name: Run the end-to-end tests and the Storybook story tests (both need Chromium)
         env:
           IS_PR: ${{ github.event_name == 'pull_request' }}
           TURBO_SCM_BASE: origin/${{ github.base_ref }}
         run: |
           if [ "$IS_PR" = "true" ]; then
-            pnpm turbo run e2e --affected
+            pnpm turbo run e2e test:stories --affected
           else
-            pnpm turbo run e2e
+            pnpm turbo run e2e test:stories
           fi
 
       - name: Save Turborepo cache (main only)

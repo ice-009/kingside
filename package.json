@@ -15,6 +15,8 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "storybook": "pnpm --filter @kingside/ui storybook",
+    "build-storybook": "pnpm --filter @kingside/ui build-storybook",
     "check:workspaces": "node scripts/check-workspaces.ts",
     "typecheck:scripts": "tsc -p scripts/tsconfig.json",
     "check": "biome check .",

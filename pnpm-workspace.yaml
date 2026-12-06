@@ -11,6 +11,12 @@ minimumReleaseAge: 20160
 # Fail instead of warn when a package's "engines" range doesn't match.
 engineStrict: true
 
+# Dependency install scripts are off unless listed here. esbuild (pulled in by
+# Storybook's Vite builder) only uses its postinstall to shave a few milliseconds;
+# it works from its prebuilt platform package without it, so we say no explicitly.
+allowBuilds:
+  esbuild: false
+
 # One version of each shared tool for the whole repo. Packages write
 # "typescript": "catalog:" instead of a version, so upgrades happen in one place.
 catalog:
@@ -19,20 +25,28 @@ catalog:
   "@fastify/cors": 11.4.3
   "@fastify/helmet": 13.2.0
   "@playwright/test": 1.65.1
+  "@storybook/addon-a11y": 10.6.8
+  "@storybook/addon-docs": 10.6.8
+  "@storybook/addon-vitest": 10.6.8
+  "@storybook/react-vite": 10.6.8
   "@testing-library/dom": 10.4.2
   "@testing-library/react": 16.3.3
   "@types/node": 26.6.6
   "@types/react": 19.2.18
   "@types/react-dom": 19.2.7
   "@vitejs/plugin-react": 6.3.0
+  "@vitest/browser": 5.1.0
+  "@vitest/browser-playwright": 5.1.0
   "@vitest/coverage-v8": 5.1.0
   fastify: 5.12.8
   fastify-type-provider-zod: 7.0.0
   happy-dom: 21.0.4
   pino-pretty: 13.2.0
+  playwright: 1.65.1
   react: 19.2.9
   react-dom: 19.2.9
   react-router: 7.18.5
+  storybook: 10.6.8
   typescript: 7.0.2
   vite: 8.3.8
   vitest: 5.1.0

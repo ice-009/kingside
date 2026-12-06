@@ -17,7 +17,10 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check .",
     "test": "vitest run --coverage",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "storybook": "storybook dev --port 6006",
+    "build-storybook": "storybook build",
+    "test:stories": "vitest run --config vitest.stories.config.ts"
   },
   "dependencies": {
     "@kingside/chess-core": "workspace:*",
@@ -26,16 +29,26 @@
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@kingside/tsconfig": "workspace:*",
+    "@storybook/addon-a11y": "catalog:",
+    "@storybook/addon-docs": "catalog:",
+    "@storybook/addon-vitest": "catalog:",
+    "@storybook/react-vite": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@vitest/browser": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "happy-dom": "catalog:",
+    "playwright": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "storybook": "catalog:",
     "typescript": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {

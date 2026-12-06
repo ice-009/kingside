@@ -26,6 +26,14 @@
       "passThroughEnv": ["CI", "E2E_ALL_BROWSERS", "PLAYWRIGHT_*"],
       "outputs": ["playwright-report/**", "test-results/**"]
     },
+    "build-storybook": {
+      "dependsOn": ["^build"],
+      "outputs": ["storybook-static/**"]
+    },
+    "test:stories": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
     "dev": {
       "cache": false,
       "persistent": true

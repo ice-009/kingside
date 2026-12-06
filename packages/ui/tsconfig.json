@@ -1,6 +1,6 @@
 {
   "extends": "@kingside/tsconfig/react-app.json",
-  "include": ["src", "scripts"],
+  "include": ["src", "scripts", ".storybook", "vitest.stories.config.ts"],
   "compilerOptions": {
     "types": ["node"]
   }
