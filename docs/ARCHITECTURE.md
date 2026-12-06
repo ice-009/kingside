@@ -76,6 +76,18 @@ Material and pattern queries first use a per-game material signature and pawn-st
 
 Desktop also provides a `.pgn` file association and auto-update.
 
+The shared React app never imports Tauri or Capacitor. It asks `usePlatform()` from `packages/platform` for ports (key-value storage, engine host, files, notifications, share, deep links, haptics, updater), and each app passes its adapter to `<PlatformProvider>` at its root: `createWebPlatform()`, `createDesktopPlatform(tauriBridge)` or `createMobilePlatform(capacitorPlugins)`. A lint rule in `biome.json` keeps `@tauri-apps/*` and `@capacitor/*` inside `apps/desktop` and `apps/mobile`, and one contract test suite runs against every adapter. See [learning note 0030](learn/0030-ports-and-adapters.md).
+
+```mermaid
+flowchart TB
+  app["shared React app<br/>(routes, review, board)"] -- "usePlatform()" --> ports["packages/platform ports<br/>KeyValueStore, EngineHost, FileAccess, ..."]
+  ports --> web["createWebPlatform<br/>localStorage, file input, Web Share"]
+  ports --> desk["createDesktopPlatform<br/>DESKTOP_COMMANDS over Tauri IPC"]
+  ports --> mob["createMobilePlatform<br/>Capacitor plugins"]
+  desk -. "bridge passed in by" .- dshell["apps/desktop (#125)"]
+  mob -. "plugins passed in by" .- mshell["apps/mobile (#280)"]
+```
+
 ## Security and privacy
 
 - Personal databases and annotations are private to the user by default.

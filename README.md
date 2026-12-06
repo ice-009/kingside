@@ -609,6 +609,7 @@ kingside/
 │   ├── review/              analysis passes, move grades, accuracy, explanations                  (placeholder, #185)
 │   ├── ui/                  design tokens, components, Board                                      (placeholder, #160)
 │   ├── api-client/          client generated from the OpenAPI spec                                (placeholder, #83)
+│   ├── platform/            ports for native capabilities + web, desktop, mobile adapters        (built, #119)
 │   └── tsconfig/            shared TypeScript presets: base, library, node, react-app             (built)
 ├── services/
 │   ├── position-index/      Rust crate kingside-position-index                                    (placeholder, #92)
@@ -676,6 +677,8 @@ flowchart LR
     web["@kingside/web"] --> ui["@kingside/ui"]
     web --> review["@kingside/review"]
     web --> client["@kingside/api-client"]
+    web --> platform["@kingside/platform"]
+    platform --> engine
     review --> engine["@kingside/engine"]
     review --> core["@kingside/chess-core"]
     engine --> core

@@ -12,6 +12,7 @@ const expected: Record<string, string> = {
   "packages/review": "@kingside/review",
   "packages/ui": "@kingside/ui",
   "packages/api-client": "@kingside/api-client",
+  "packages/platform": "@kingside/platform",
   "packages/tsconfig": "@kingside/tsconfig",
 };
 
