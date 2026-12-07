@@ -1,0 +1,618 @@
+{
+  "repo": "ice-009/kingside",
+  "number": 393,
+  "title": "feat(chess-core): write PGN with configurable formatting and round-trip stability",
+  "head": "65fa94f468791a46a455cdd204bbab3073a13959",
+  "base": "5e3176e59a94b7b99c436bad0d44f159fa6ba663",
+  "url": "https://github.com/ice-009/kingside/pull/393",
+  "issue": 100,
+  "files": [
+    {
+      "path": "docs/learn/0026-canonical-serialisation-and-round-trips.md",
+      "added": 31,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/docs/learn/0026-canonical-serialisation-and-round-trips.md b/docs/learn/0026-canonical-serialisation-and-round-trips.md\nnew file mode 100644\nindex 0000000..f58c015\n--- /dev/null\n+++ b/docs/learn/0026-canonical-serialisation-and-round-trips.md\n@@ -0,0 +1,31 @@\n+# 0026 \u00b7 Canonical serialisation and round-trip testing\n+\n+## The idea\n+\n+A *serialiser* turns an in-memory value into bytes. Most formats allow many spellings of the same value: JSON lets you order keys any way you like, and PGN accepts `1.e4`, `1. e4` and `1. e4 {a  b}` for the same game. A serialiser is **canonical** when it always picks the same spelling for the same content, so its output depends on the content alone. It never depends on a timestamp, a random number, a hash map's iteration order or the editing history that produced the value.\n+\n+Canonical output is what makes bytes usable as a stand-in for content:\n+\n+- **Diffs:** re-exporting an unchanged database gives zero changed lines, and one new comment gives one changed line. A serialiser that reorders tags on every run makes every diff noise.\n+- **Caching and build systems:** a cache keyed on output bytes (Turborepo's task hashes, a CDN's ETag) only hits if equal inputs give equal bytes. One non-deterministic byte means a cache miss every time ([0001](0001-monorepo-build-graph.md)).\n+- **Content hashing:** deduplicating games, signing a payload or content-addressed storage (Git objects, IPFS) all hash bytes. Two spellings of one game would get two hashes ([0013](0013-hashing-for-identity.md)).\n+\n+Canonical output needs a test you can trust, and the standard one is the **round trip**. If `parse` reads text and `write` writes it back, then `parse(write(v))` should give `v` again. Two details make the test honest:\n+\n+1. **Define \"equal\" on purpose.** Byte equality with the original file is too strict, because the original may use a sloppy spelling. Structural `deepEqual` can be too strict as well, because it compares internal ids, or too loose, because it compares only the mainline. Write a comparator that states what content survives the format, and test the comparator itself: it must report every kind of difference it claims to detect.\n+2. **Test the fixed point, not just one trip.** The first `write` may normalise (collapse whitespace, fill in defaults). From then on nothing may change: `write(parse(write(v)))` must equal `write(v)` byte for byte. In other words `parse \u2218 write` is *idempotent*. If a second trip still changes something, the reader and the writer disagree about some input.\n+\n+Hand-picked examples miss the corners, so generate random values from a **seeded** PRNG. With the seed in the failure message, any failure can be reproduced exactly.\n+\n+## How Kingside uses it\n+\n+- `packages/chess-core/src/pgn/writer.ts`: `writePgn(game, options)` is canonical. The tag order is fixed (Seven Tag Roster, then `Variant`/`SetUp`/`FEN` derived from the start position, then the rest in source order). Comment whitespace collapses to single spaces, commands are written in one fixed order, and line breaks fall only between tokens. The output has no clock and no randomness, so the same game gives the same bytes.\n+- `packages/chess-core/src/pgn/equal.ts`: `gameContentDiff(a, b)` is the written-down definition of \"same game\". It compares moves, tree shape, comments up to whitespace, NAGs, clocks, evals, the set of shapes, headers without placeholders and the start position. It ignores node ids and hashes. `equal.test.ts` checks that it catches every kind of difference.\n+- `writer.test.ts` round-trips every parser fixture, pins seven golden files and checks byte-identical output. `writer.property.test.ts` round-trips 300 seeded random trees with variations, Chess960 and FEN starts, and comments full of `}`, `[Event \"` and `;`. It checks both properties: exact content for trees PGN can represent, and idempotence for any tree.\n+- An independent implementation is a second oracle. `packages/chess-core/scripts/validate-pgn-python-chess.py` checks that python-chess reads the golden files without errors.\n+\n+## Further reading\n+\n+- [RFC 8785, JSON Canonicalization Scheme](https://www.rfc-editor.org/rfc/rfc8785): what it takes to make a flexible format canonical so it can be signed.\n+- [Reproducible Builds](https://reproducible-builds.org/docs/): the same discipline applied to whole build outputs (timestamps, file order, locale).\n+- [Hypothesis: round-trip properties](https://hypothesis.works/articles/encode-decode-invariant/): the encode/decode invariant as the first property test to write.\n"
+    },
+    {
+      "path": "docs/learn/README.md",
+      "added": 1,
+      "removed": 0,
+      "status": "modified",
+      "patch": "diff --git a/docs/learn/README.md b/docs/learn/README.md\nindex d413df8..c62184d 100644\n--- a/docs/learn/README.md\n+++ b/docs/learn/README.md\n@@ -27,3 +27,4 @@ Kingside is built in the open as a way to learn system design on a real product.\n | 0021 | [Wrapping an imperative library in a declarative framework: refs, effects and the adapter boundary](0021-wrapping-an-imperative-library.md) | #224 |\n | 0022 | [Talking to a process over a text protocol: UCI, streaming and cancellation](0022-talking-to-a-process-over-a-text-protocol.md) | #78 |\n | 0023 | [End-to-end testing: what only a real browser catches, and keeping it from flaking](0023-end-to-end-testing.md) | #43, #71 |\n+| 0026 | [Canonical serialisation and round-trip testing: determinism, fixed points, trustworthy equality](0026-canonical-serialisation-and-round-trips.md) | #100 |\n"
+    },
+    {
+      "path": "packages/chess-core/scripts/validate-pgn-python-chess.py",
+      "added": 76,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/scripts/validate-pgn-python-chess.py b/packages/chess-core/scripts/validate-pgn-python-chess.py\nnew file mode 100644\nindex 0000000..b5601c6\n--- /dev/null\n+++ b/packages/chess-core/scripts/validate-pgn-python-chess.py\n@@ -0,0 +1,76 @@\n+#!/usr/bin/env python3\n+\"\"\"Checks that an independent PGN implementation (python-chess) reads Kingside's PGN output.\n+\n+Usage:\n+    python3 packages/chess-core/scripts/validate-pgn-python-chess.py FILE.pgn [FILE.pgn ...]\n+\n+With no arguments it reads every file in packages/chess-core/test-vectors/pgn/golden/.\n+Exits 1 if python-chess reports any error (an illegal or unreadable move, a bad FEN, ...).\n+For each game it prints what python-chess understood, so the counts can be compared by eye with\n+Kingside's own reading: moves on the mainline, nodes in the whole tree (variations included),\n+comments and NAGs, and the final position.\n+\n+Requires python-chess (GPL-3.0, used only as a test oracle, never shipped): pip install chess\n+\"\"\"\n+\n+import io\n+import sys\n+from pathlib import Path\n+\n+import chess\n+import chess.pgn\n+\n+GOLDEN = Path(__file__).resolve().parent.parent / \"test-vectors\" / \"pgn\" / \"golden\"\n+\n+\n+def count_tree(game: chess.pgn.Game) -> tuple[int, int, int]:\n+    \"\"\"(nodes, comments, nags) over the whole tree, variations included; the root is not a node.\"\"\"\n+    nodes = comments = nags = 0\n+    stack = list(game.variations)\n+    if game.comment:\n+        comments += 1\n+    while stack:\n+        node = stack.pop()\n+        nodes += 1\n+        comments += bool(node.comment) + bool(node.starting_comment)\n+        nags += len(node.nags)\n+        stack.extend(node.variations)\n+    return nodes, comments, nags\n+\n+\n+def validate(path: Path) -> int:\n+    \"\"\"Reads every game in `path`; returns the number of errors python-chess reported.\"\"\"\n+    errors = 0\n+    text = path.read_text(encoding=\"utf-8\")\n+    stream = io.StringIO(text)\n+    index = 0\n+    while (game := chess.pgn.read_game(stream)) is not None:\n+        nodes, comments, nags = count_tree(game)\n+        board = game.end().board()\n+        mainline = sum(1 for _ in game.mainline_moves())\n+        print(\n+            f\"{path.name} #{index}: {game.headers.get('Event', '?')!r} \"\n+            f\"mainline={mainline} nodes={nodes} comments={comments} nags={nags} \"\n+            f\"clocks={sum(1 for n in game.mainline() if n.clock() is not None)} \"\n+            f\"result={game.headers.get('Result')} end={board.fen()}\"\n+        )\n+        for error in game.errors:\n+            print(f\"  ERROR: {error}\")\n+            errors += 1\n+        index += 1\n+    if index == 0:\n+        print(f\"{path.name}: no games found\")\n+        errors += 1\n+    return errors\n+\n+\n+def main() -> int:\n+    files = [Path(a) for a in sys.argv[1:]] or sorted(GOLDEN.glob(\"*.pgn\"))\n+    print(f\"python-chess {chess.__version__}\")\n+    errors = sum(validate(f) for f in files)\n+    print(f\"{len(files)} file(s), {errors} error(s)\")\n+    return 1 if errors else 0\n+\n+\n+if __name__ == \"__main__\":\n+    sys.exit(main())\n"
+    },
+    {
+      "path": "packages/chess-core/src/pgn/equal.test.ts",
+      "added": 76,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/src/pgn/equal.test.ts b/packages/chess-core/src/pgn/equal.test.ts\nnew file mode 100644\nindex 0000000..f24182f\n--- /dev/null\n+++ b/packages/chess-core/src/pgn/equal.test.ts\n@@ -0,0 +1,76 @@\n+import { describe, expect, it } from \"vitest\";\n+import { parseFen } from \"../fen.ts\";\n+import type { Position } from \"../position.ts\";\n+import { play, unwrap } from \"../tree/fixtures.ts\";\n+import {\n+  addNag,\n+  createGame,\n+  type Game,\n+  setClock,\n+  setComment,\n+  setEval,\n+  setHeader,\n+  setResult,\n+  setShapes,\n+} from \"../tree/index.ts\";\n+import { gameContentDiff } from \"./equal.ts\";\n+\n+// A round-trip test is only as strong as its equality: these check that every kind of content\n+// difference is reported, and that every allowed spelling difference is not.\n+const base = play(createGame({ headers: { Event: \"E\" } }), \"\", \"e2e4\", \"e7e5\");\n+const g = base.game;\n+const e4 = base.path.split(\".\")[0] as string;\n+const fen = (text: string): Position => {\n+  const r = parseFen(text);\n+  if (!r.ok) throw new Error(r.error.message);\n+  return r.value;\n+};\n+\n+describe(\"gameContentDiff\", () => {\n+  it(\"is null for the same game\", () => {\n+    expect(gameContentDiff(g, g)).toBeNull();\n+  });\n+\n+  it.each<[string, Game, RegExp]>([\n+    [\"move\", play(createGame({ headers: { Event: \"E\" } }), \"\", \"e2e4\", \"c7c5\").game, /move/],\n+    [\"line length\", play(g, base.path, \"g1f3\").game, /continuations/],\n+    [\"comment\", unwrap(setComment(g, e4, \"after\", \"x\")).game, /comments/],\n+    [\"comment slot\", unwrap(setComment(g, e4, \"before\", \"x\")).game, /comments/],\n+    [\"NAG\", unwrap(addNag(g, e4, 1)).game, /NAGs/],\n+    [\"clock\", unwrap(setClock(g, e4, 3)).game, /clock/],\n+    [\"eval\", unwrap(setEval(g, e4, { mate: 2 })).game, /eval/],\n+    [\"shapes\", unwrap(setShapes(g, e4, [{ orig: 1, dest: null, brush: \"red\" }])).game, /shapes/],\n+    [\"header\", unwrap(setHeader(g, \"Site\", \"Pune\")).game, /headers/],\n+    [\"result\", unwrap(setResult(g, \"1-0\")).game, /result/],\n+    [\"start\", createGame({ position: fen(\"4k3/8/8/8/8/8/8/4K3 w - - 0 1\") }), /start/],\n+  ])(\"reports a different %s\", (_, other, message) => {\n+    expect(gameContentDiff(g, other)).toMatch(message);\n+    expect(gameContentDiff(other, g)).toMatch(message);\n+  });\n+\n+  it(\"ignores spelling: whitespace, shape order, header order, placeholders, derived tags\", () => {\n+    const shapes = [\n+      { orig: 1, dest: 9, brush: \"red\" as const },\n+      { orig: 2, dest: null, brush: \"blue\" as const },\n+    ];\n+    const a = unwrap(setShapes(unwrap(setComment(g, e4, \"after\", \"a  b\")).game, e4, shapes)).game;\n+    const b0 = unwrap(setComment(g, e4, \"after\", \" a\\nb \")).game;\n+    const b = unwrap(setShapes(b0, e4, [shapes[1], shapes[0]] as typeof shapes)).game;\n+    expect(gameContentDiff(a, b)).toBeNull();\n+    const tagged = { ...g, headers: { Site: \"?\", Result: \"0-1\", SetUp: \"0\", Event: \"E\" } };\n+    expect(gameContentDiff(g, tagged)).toBeNull();\n+    // The root's two comment slots are one slot in PGN.\n+    const r1 = unwrap(setComment(g, \"\", \"before\", \"intro\")).game;\n+    const r2 = unwrap(setComment(g, \"\", \"after\", \"intro\")).game;\n+    expect(gameContentDiff(r1, r2)).toBeNull();\n+  });\n+\n+  it(\"treats Variant Chess960 as implied by castling rights only Chess960 has\", () => {\n+    const position = fen(\"bqnb1rkr/pp3ppp/3ppn2/2p5/5P2/P2P4/NPP1P1PP/BQ1BNRKR w HFhf - 2 9\");\n+    const tagged = createGame({ position, headers: { Variant: \"Chess960\" } });\n+    expect(gameContentDiff(createGame({ position }), tagged)).toBeNull();\n+    expect(gameContentDiff(createGame(), createGame({ headers: { Variant: \"Chess960\" } }))).toMatch(\n+      /headers/,\n+    );\n+  });\n+});\n"
+    },
+    {
+      "path": "packages/chess-core/src/pgn/equal.ts",
+      "added": 90,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/src/pgn/equal.ts b/packages/chess-core/src/pgn/equal.ts\nnew file mode 100644\nindex 0000000..d41c77f\n--- /dev/null\n+++ b/packages/chess-core/src/pgn/equal.ts\n@@ -0,0 +1,90 @@\n+// \"Same content\" for PGN round trips. A PGN file is one of many spellings of a game: `1.e4` and\n+// `1. e4`, `{a  b}` and `{a b}`, tags in any order. Round-trip tests need an equality that ignores\n+// the spelling and compares what a reader of the file learns. This file is that definition.\n+import { movesEqual } from \"../move.ts\";\n+import { positionsEqual } from \"../position.ts\";\n+import type { Eval, Game, Node, Shape } from \"../tree/types.ts\";\n+import { needsChess960, ROSTER_PLACEHOLDERS } from \"./writer.ts\";\n+\n+/** Comment whitespace is layout, not content: a wrapped comment reads back with line breaks. */\n+const words = (text: string): string => text.split(/\\s+/).filter(Boolean).join(\" \");\n+\n+const evalKey = (e: Eval | null): string =>\n+  e === null ? \"-\" : \"mate\" in e ? `#${e.mate}` : `${e.cp}`;\n+/** Shapes are a set drawn on the board: their order carries no meaning. */\n+const shapesKey = (shapes: readonly Shape[]): string =>\n+  shapes\n+    .map((s) => `${s.brush}:${s.orig}-${s.dest ?? \"\"}`)\n+    .sort()\n+    .join(\",\");\n+\n+/**\n+ * The headers as content: sorted by name, without the tags that restate the tree (`SetUp`, `FEN`:\n+ * the start position is compared directly; `Result`: `game.result` is compared), without roster\n+ * tags that only hold their \"unknown\" placeholder (PGN's own way of saying \"absent\"), and with\n+ * `Variant \"Chess960\"` implied when the start position's castling rights require it.\n+ */\n+function headerKey(game: Game): string {\n+  const entries = Object.entries(game.headers).filter(\n+    ([name, value]) =>\n+      name !== \"SetUp\" &&\n+      name !== \"FEN\" &&\n+      name !== \"Result\" &&\n+      ROSTER_PLACEHOLDERS[name] !== value &&\n+      /^[A-Za-z0-9_-]+$/.test(name),\n+  );\n+  if (game.headers[\"Variant\"] === undefined && needsChess960(game.root.position)) {\n+    entries.push([\"Variant\", \"Chess960\"]);\n+  }\n+  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));\n+  return JSON.stringify(entries);\n+}\n+\n+function nodeDiff(a: Node, b: Node, isRoot: boolean): string | null {\n+  if (a.move !== null && b.move !== null ? !movesEqual(a.move, b.move) : a.move !== b.move)\n+    return \"different move\";\n+  // The root has a single comment slot in PGN (before the first move), so its two slots are one.\n+  const comments = (n: Node) =>\n+    isRoot\n+      ? words(`${n.comments.before} ${n.comments.after}`)\n+      : `${words(n.comments.before)}|${words(n.comments.after)}`;\n+  if (comments(a) !== comments(b))\n+    return `comments ${JSON.stringify(comments(a))} vs ${JSON.stringify(comments(b))}`;\n+  if (a.nags.join(\",\") !== b.nags.join(\",\")) return `NAGs [${a.nags}] vs [${b.nags}]`;\n+  if (a.clock !== b.clock) return `clock ${a.clock} vs ${b.clock}`;\n+  if (evalKey(a.eval) !== evalKey(b.eval)) return `eval ${evalKey(a.eval)} vs ${evalKey(b.eval)}`;\n+  if (shapesKey(a.shapes) !== shapesKey(b.shapes))\n+    return `shapes ${shapesKey(a.shapes)} vs ${shapesKey(b.shapes)}`;\n+  if (a.children.length !== b.children.length)\n+    return `${a.children.length} vs ${b.children.length} continuations`;\n+  return null;\n+}\n+\n+/**\n+ * Compares two games by what PGN can carry, and returns a description of the first difference,\n+ * or null when they are equal. Equal means:\n+ *\n+ * - same start position, same result, same headers (see `headerKey` for the normalisation);\n+ * - the same tree shape, node by node: same move, same children in the same order (child 0 is\n+ *   the mainline, so variation order matters);\n+ * - per node: same comment words (whitespace ignored), same NAGs, clock, eval, and the same set\n+ *   of arrows and squares.\n+ *\n+ * Ignored: node ids, `nextId` and hashes (the parser assigns ids; hashes follow from moves).\n+ */\n+export function gameContentDiff(a: Game, b: Game): string | null {\n+  if (!positionsEqual(a.root.position, b.root.position)) return \"different start position\";\n+  if (a.result !== b.result) return `result ${a.result} vs ${b.result}`;\n+  if (headerKey(a) !== headerKey(b)) return `headers ${headerKey(a)} vs ${headerKey(b)}`;\n+  // Iterative walk with a path for the message: long games must not grow the call stack.\n+  const stack: [Node, Node, string][] = [[a.root, b.root, \"root\"]];\n+  for (let top = stack.pop(); top !== undefined; top = stack.pop()) {\n+    const [x, y, where] = top;\n+    const diff = nodeDiff(x, y, where === \"root\");\n+    if (diff !== null) return `${where}: ${diff}`;\n+    x.children.forEach((c, i) => {\n+      stack.push([c, y.children[i] as Node, `${where === \"root\" ? \"\" : `${where}.`}${i}`]);\n+    });\n+  }\n+  return null;\n+}\n"
+    },
+    {
+      "path": "packages/chess-core/src/pgn/index.ts",
+      "added": 10,
+      "removed": 0,
+      "status": "modified",
+      "patch": "diff --git a/packages/chess-core/src/pgn/index.ts b/packages/chess-core/src/pgn/index.ts\nindex 2b8741f..30c01d0 100644\n--- a/packages/chess-core/src/pgn/index.ts\n+++ b/packages/chess-core/src/pgn/index.ts\n@@ -12,6 +12,7 @@ export {\n   parseEval,\n   parseShapes,\n } from \"./commands.ts\";\n+export { gameContentDiff } from \"./equal.ts\";\n export { PgnLexer, type PgnToken } from \"./lexer.ts\";\n export {\n   decodePgn,\n@@ -24,3 +25,12 @@ export {\n   PgnReader,\n   parsePgn,\n } from \"./parser.ts\";\n+export {\n+  escapeTagValue,\n+  type PgnWriteOptions,\n+  pgnTags,\n+  ROSTER_PLACEHOLDERS,\n+  SEVEN_TAG_ROSTER,\n+  writePgn,\n+  writePgnGames,\n+} from \"./writer.ts\";\n"
+    },
+    {
+      "path": "packages/chess-core/src/pgn/property.test.ts",
+      "added": 2,
+      "removed": 37,
+      "status": "modified",
+      "patch": "diff --git a/packages/chess-core/src/pgn/property.test.ts b/packages/chess-core/src/pgn/property.test.ts\nindex 78911a2..192fee2 100644\n--- a/packages/chess-core/src/pgn/property.test.ts\n+++ b/packages/chess-core/src/pgn/property.test.ts\n@@ -3,34 +3,11 @@\n import { describe, expect, it } from \"vitest\";\n import type { Move } from \"../move.ts\";\n import { movesEqual } from \"../move.ts\";\n-import { legalMoves, makeMove } from \"../movegen.ts\";\n-import { moveToSan } from \"../notation.ts\";\n-import { type Position, startingPosition } from \"../position.ts\";\n import { mainline, toJSON } from \"../tree/index.ts\";\n import { PgnReader, parsePgn } from \"./parser.ts\";\n+import { type RandomGame, randomGame, seededRng } from \"./random.ts\";\n \n-interface Generated {\n-  readonly moves: readonly Move[];\n-  readonly sans: readonly string[];\n-}\n-\n-function randomGame(rand: () => number, maxPlies: number): Generated {\n-  let pos: Position = startingPosition();\n-  const moves: Move[] = [];\n-  const sans: string[] = [];\n-  const plies = Math.floor(rand() * maxPlies);\n-  for (let i = 0; i < plies; i++) {\n-    const legal = legalMoves(pos);\n-    if (legal.length === 0) break;\n-    const m = legal[Math.floor(rand() * legal.length)] as Move;\n-    sans.push(moveToSan(pos, m));\n-    moves.push(m);\n-    pos = makeMove(pos, m);\n-  }\n-  return { moves, sans };\n-}\n-\n-function toPgn(g: Generated, result: string, style: number): string {\n+function toPgn(g: RandomGame, result: string, style: number): string {\n   let out = `[Event \"Random\"]\\n[Result \"${result}\"]\\n\\n`;\n   g.sans.forEach((san, i) => {\n     if (i % 2 === 0) out += `${i / 2 + 1}.${style === 0 ? \" \" : \"\"}`;\n@@ -40,18 +17,6 @@ function toPgn(g: Generated, result: string, style: number): string {\n   return `${out}${result}\\n`;\n }\n \n-/** Deterministic PRNG (mulberry32): a failure reproduces from its seed. */\n-function seededRng(seed: number): () => number {\n-  let a = seed >>> 0;\n-  return () => {\n-    a = (a + 0x6d2b79f5) >>> 0;\n-    let t = a;\n-    t = Math.imul(t ^ (t >>> 15), t | 1);\n-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);\n-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;\n-  };\n-}\n-\n describe(\"PGN round trip over random games\", () => {\n   it(\"parses a plain serialisation back to the same mainline\", () => {\n     const rand = seededRng(20260328);\n"
+    },
+    {
+      "path": "packages/chess-core/src/pgn/random.ts",
+      "added": 170,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/src/pgn/random.ts b/packages/chess-core/src/pgn/random.ts\nnew file mode 100644\nindex 0000000..0fa919c\n--- /dev/null\n+++ b/packages/chess-core/src/pgn/random.ts\n@@ -0,0 +1,170 @@\n+// Test-only: seeded random games and game trees for the PGN property tests (parser and writer).\n+// Everything is driven by one seeded PRNG, so a failing case reproduces from its seed alone.\n+import { chess960Position } from \"../chess960.ts\";\n+import type { Move } from \"../move.ts\";\n+import { legalMoves, makeMove } from \"../movegen.ts\";\n+import { moveToSan } from \"../notation.ts\";\n+import { type Position, startingPosition } from \"../position.ts\";\n+import {\n+  addMove,\n+  addNag,\n+  createGame,\n+  type EditResult,\n+  GAME_RESULTS,\n+  type Game,\n+  type Path,\n+  type Shape,\n+  setClock,\n+  setComment,\n+  setEval,\n+  setShapes,\n+  walk,\n+} from \"../tree/index.ts\";\n+\n+/** Deterministic PRNG (mulberry32): numbers in [0, 1). A failure reproduces from its seed. */\n+export function seededRng(seed: number): () => number {\n+  let a = seed >>> 0;\n+  return () => {\n+    a = (a + 0x6d2b79f5) >>> 0;\n+    let t = a;\n+    t = Math.imul(t ^ (t >>> 15), t | 1);\n+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);\n+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;\n+  };\n+}\n+\n+/** A random mainline from the standard start, with its moves and their SAN. */\n+export interface RandomGame {\n+  readonly moves: readonly Move[];\n+  readonly sans: readonly string[];\n+}\n+\n+/** Plays up to `maxPlies - 1` random legal moves from the standard start. */\n+export function randomGame(rand: () => number, maxPlies: number): RandomGame {\n+  let pos: Position = startingPosition();\n+  const moves: Move[] = [];\n+  const sans: string[] = [];\n+  const plies = Math.floor(rand() * maxPlies);\n+  for (let i = 0; i < plies; i++) {\n+    const legal = legalMoves(pos);\n+    if (legal.length === 0) break;\n+    const m = legal[Math.floor(rand() * legal.length)] as Move;\n+    sans.push(moveToSan(pos, m));\n+    moves.push(m);\n+    pos = makeMove(pos, m);\n+  }\n+  return { moves, sans };\n+}\n+\n+export interface RandomTreeOptions {\n+  /**\n+   * Only produce what PGN can represent exactly. PGN has a \"before the move\" comment slot only\n+   * at the start of a variation (elsewhere `{x}` reads as the previous move's \"after\" comment),\n+   * so with this set, `before` comments appear only on a variation's first move.\n+   */\n+  readonly representable: boolean;\n+}\n+\n+// Comment words chosen to hit every special case of the writer: braces, brackets that look\n+// like a tag pair or a command, quotes, backslashes, `;`, `%`, results and NAG look-alikes.\n+const WORDS = [\n+  \"good\",\n+  \"a\",\n+  \"Nf3\",\n+  \"1-0\",\n+  \"*\",\n+  \"(\",\n+  \")\",\n+  \"{\",\n+  \"}\",\n+  \"[Event\",\n+  '\"x\"]',\n+  \"[%foo\",\n+  \"bar]\",\n+  \"%\",\n+  \";\",\n+  \"\\\\\",\n+  \"$1\",\n+  \"!?\",\n+  \"\u00e9\",\n+  \"\u00dcn\u00efc\u00f6d\u00e9\",\n+  \"x\".repeat(90),\n+];\n+const TAG_VALUES = [\"?\", \"Kingside\", 'say \"hi\"', \"back\\\\slash\", \"Z\u00fcrich\", \"\", \"2026.12.05\"];\n+const EXTRA_TAGS = [\"WhiteElo\", \"BlackElo\", \"ECO\", \"Annotator\", \"TimeControl\", \"Opening\"];\n+\n+/** A random game tree: start position, headers, variations and every kind of annotation. */\n+export function randomTree(rand: () => number, options: RandomTreeOptions): Game {\n+  const int = (n: number) => Math.floor(rand() * n);\n+  const pick = <T>(xs: readonly T[]): T => xs[int(xs.length)] as T;\n+\n+  // Start: standard, a Chess960 start, or some random plies in (Black to move, move 7, ...).\n+  let start = rand() < 0.3 ? (chess960Position(int(960)) as Position) : startingPosition();\n+  if (rand() < 0.3) {\n+    for (let i = int(25); i > 0; i--) {\n+      const legal = legalMoves(start);\n+      if (legal.length === 0) break;\n+      start = makeMove(start, pick(legal));\n+    }\n+  }\n+  const headers: Record<string, string> = {};\n+  for (const name of [\"Event\", \"Site\", \"Date\", \"Round\", \"White\", \"Black\", ...EXTRA_TAGS]) {\n+    if (rand() < 0.5) headers[name] = pick(TAG_VALUES);\n+  }\n+  let game = createGame({ position: start, headers, result: pick(GAME_RESULTS) });\n+  const edit = (r: EditResult): Path => {\n+    if (!r.ok) throw new Error(r.error.message);\n+    game = r.value.game;\n+    return r.value.path;\n+  };\n+  const extend = (from: Path, plies: number): void => {\n+    let at = from;\n+    for (let i = 0; i < plies; i++) {\n+      const node = [...walk(game)].find((v) => v.path === at)?.node;\n+      const legal = node === undefined ? [] : legalMoves(node.position);\n+      if (legal.length === 0) return;\n+      at = edit(addMove(game, at, pick(legal)));\n+    }\n+  };\n+\n+  extend(\"\", int(40));\n+  // Variations: an alternative to a random existing move, possibly inside another variation.\n+  for (let v = int(6); v > 0; v--) {\n+    const moves = [...walk(game)].filter((x) => x.path !== \"\");\n+    if (moves.length === 0) break;\n+    const target = pick(moves).path;\n+    extend(target.includes(\".\") ? target.slice(0, target.lastIndexOf(\".\")) : \"\", 1 + int(6));\n+  }\n+\n+  // Annotations on random nodes.\n+  const visits = [...walk(game)];\n+  const variationStarts = new Set<Path>();\n+  for (const v of visits) {\n+    v.node.children.slice(1).forEach((c) => {\n+      variationStarts.add(v.path === \"\" ? c.id : `${v.path}.${c.id}`);\n+    });\n+  }\n+  const text = () => Array.from({ length: 1 + int(8) }, () => pick(WORDS)).join(\" \");\n+  for (const { path } of visits) {\n+    if (rand() < 0.25) edit(setComment(game, path, \"after\", text()));\n+    const beforeOk = options.representable ? variationStarts.has(path) : true;\n+    if (beforeOk && rand() < 0.3) edit(setComment(game, path, \"before\", text()));\n+    // NAGs belong to moves; the root (before the first move) takes comments and commands only.\n+    for (let k = path !== \"\" && rand() < 0.3 ? 1 + int(3) : 0; k > 0; k--) {\n+      edit(addNag(game, path, rand() < 0.6 ? 1 + int(6) : 1 + int(255)));\n+    }\n+    // Milliseconds as an integer, divided once: exactly the number the parser computes.\n+    if (rand() < 0.3) edit(setClock(game, path, int(4 * 3600 * 1000) / 1000));\n+    if (rand() < 0.2)\n+      edit(setEval(game, path, rand() < 0.8 ? { cp: int(6000) - 3000 } : { mate: int(40) - 20 }));\n+    if (rand() < 0.15) {\n+      const shapes: Shape[] = Array.from({ length: 1 + int(3) }, () => {\n+        const orig = int(64);\n+        const dest = rand() < 0.5 ? null : (orig + 1 + int(63)) % 64;\n+        return { orig, dest, brush: pick([\"green\", \"red\", \"yellow\", \"blue\"] as const) };\n+      });\n+      edit(setShapes(game, path, shapes));\n+    }\n+  }\n+  return game;\n+}\n"
+    },
+    {
+      "path": "packages/chess-core/src/pgn/writer.property.test.ts",
+      "added": 77,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/src/pgn/writer.property.test.ts b/packages/chess-core/src/pgn/writer.property.test.ts\nnew file mode 100644\nindex 0000000..455ab79\n--- /dev/null\n+++ b/packages/chess-core/src/pgn/writer.property.test.ts\n@@ -0,0 +1,77 @@\n+// Round-trip properties of the writer over random game trees (random.ts). Each seed builds one\n+// tree; a failure names its seed, and `randomTree(seededRng(seed), ...)` rebuilds it exactly.\n+import { describe, expect, it } from \"vitest\";\n+import { type Game, walk } from \"../tree/index.ts\";\n+import { gameContentDiff } from \"./equal.ts\";\n+import { parsePgn } from \"./parser.ts\";\n+import { randomTree, seededRng } from \"./random.ts\";\n+import { type PgnWriteOptions, writePgn } from \"./writer.ts\";\n+\n+const SEEDS = Array.from({ length: 300 }, (_, i) => i + 1);\n+\n+/** Parses text that must hold exactly one clean game. */\n+function readBack(text: string, seed: number): Game {\n+  const out = parsePgn(text);\n+  expect(out.diagnostics, `seed ${seed}:\\n${text}`).toEqual([]);\n+  expect(out.games).toHaveLength(1);\n+  const g = out.games[0];\n+  if (g === undefined || !g.ok) throw new Error(`seed ${seed}: game did not parse\\n${text}`);\n+  return g.value;\n+}\n+\n+/** Varies the formatting by seed: width, NAG style. Content must not depend on either. */\n+function formatting(seed: number): PgnWriteOptions {\n+  const widths = [79, null, 20, 50, 120];\n+  return {\n+    maxLineLength: widths[seed % widths.length] as number | null,\n+    nags: seed % 2 === 0 ? \"numeric\" : \"symbolic\",\n+  };\n+}\n+\n+describe(\"writer round trip over random trees\", () => {\n+  it(\"parse(write(t)) has the content of t, for every tree PGN can represent\", () => {\n+    for (const seed of SEEDS) {\n+      const tree = randomTree(seededRng(seed), { representable: true });\n+      const text = writePgn(tree, formatting(seed));\n+      const back = readBack(text, seed);\n+      expect(gameContentDiff(back, tree), `seed ${seed}:\\n${text}`).toBeNull();\n+      // Same options, same bytes: the second write changes nothing.\n+      expect(writePgn(back, formatting(seed)), `seed ${seed}`).toBe(text);\n+    }\n+  });\n+\n+  it(\"for any tree, parse . write is idempotent after one application\", () => {\n+    // Without the restriction, some content has no PGN spelling (a \"before\" comment in the\n+    // middle of a line reads back as the previous move's \"after\" comment). The first round trip\n+    // may normalise it; from then on nothing may change.\n+    for (const seed of SEEDS) {\n+      const tree = randomTree(seededRng(seed), { representable: false });\n+      const once = readBack(writePgn(tree), seed);\n+      const twice = readBack(writePgn(once), seed);\n+      expect(gameContentDiff(twice, once), `seed ${seed}`).toBeNull();\n+      expect(writePgn(twice)).toBe(writePgn(once));\n+    }\n+  });\n+\n+  it(\"stripping options remove exactly what they say\", () => {\n+    for (const seed of SEEDS.slice(0, 100)) {\n+      const tree = randomTree(seededRng(seed), { representable: true });\n+      const nodes = (o: PgnWriteOptions) => [...walk(readBack(writePgn(tree, o), seed))];\n+      for (const v of nodes({ stripComments: true })) {\n+        expect(v.node.comments.before + v.node.comments.after).toBe(\"\");\n+        expect(v.node.eval).toBeNull();\n+        expect(v.node.shapes).toEqual([]);\n+      }\n+      for (const v of nodes({ stripClocks: true })) expect(v.node.clock).toBeNull();\n+      for (const v of nodes({ stripVariations: true })) {\n+        expect(v.node.children.length).toBeLessThanOrEqual(1);\n+      }\n+      for (const v of nodes({ mainlineOnly: true })) {\n+        expect(v.node.children.length).toBeLessThanOrEqual(1);\n+        expect(v.node.nags).toEqual([]);\n+        expect(v.node.clock).toBeNull();\n+        expect(v.node.comments.after).toBe(\"\");\n+      }\n+    }\n+  });\n+});\n"
+    },
+    {
+      "path": "packages/chess-core/src/pgn/writer.test.ts",
+      "added": 318,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/src/pgn/writer.test.ts b/packages/chess-core/src/pgn/writer.test.ts\nnew file mode 100644\nindex 0000000..16e9cfe\n--- /dev/null\n+++ b/packages/chess-core/src/pgn/writer.test.ts\n@@ -0,0 +1,318 @@\n+/// <reference types=\"node\" />\n+import { readdirSync, readFileSync, writeFileSync } from \"node:fs\";\n+import { describe, expect, it } from \"vitest\";\n+import { parseFen } from \"../fen.ts\";\n+import type { Position } from \"../position.ts\";\n+import { play, uci, unwrap } from \"../tree/fixtures.ts\";\n+import {\n+  addMove,\n+  addNag,\n+  createGame,\n+  type Game,\n+  setClock,\n+  setComment,\n+  setEval,\n+  setShapes,\n+} from \"../tree/index.ts\";\n+import { gameContentDiff } from \"./equal.ts\";\n+import { type PgnParseOutput, parsePgn } from \"./parser.ts\";\n+import {\n+  escapeTagValue,\n+  type PgnWriteOptions,\n+  pgnTags,\n+  writePgn,\n+  writePgnGames,\n+} from \"./writer.ts\";\n+\n+const VECTORS = new URL(\"../../test-vectors/pgn/\", import.meta.url);\n+const fixture = (name: string): string => readFileSync(new URL(name, VECTORS), \"utf8\");\n+const fixtureNames = readdirSync(VECTORS).filter((f) => f.endsWith(\".pgn\"));\n+\n+const okGames = (out: PgnParseOutput): Game[] => out.games.flatMap((g) => (g.ok ? [g.value] : []));\n+const only = (text: string): Game => {\n+  const games = okGames(parsePgn(text));\n+  expect(games).toHaveLength(1);\n+  return games[0] as Game;\n+};\n+const movetext = (pgn: string): string => pgn.slice(pgn.indexOf(\"\\n\\n\") + 2).trimEnd();\n+const fen = (text: string): Position => {\n+  const r = parseFen(text);\n+  if (!r.ok) throw new Error(r.error.message);\n+  return r.value;\n+};\n+\n+describe(\"round trip: parse(write(parse(x))) has the content of parse(x)\", () => {\n+  it.each(fixtureNames)(\"%s\", (name) => {\n+    const first = parsePgn(fixture(name));\n+    expect(okGames(first).length).toBeGreaterThan(0);\n+    for (const [i, result] of first.games.entries()) {\n+      if (!result.ok) continue; // a game the parser rejected has nothing to write\n+      const game = result.value;\n+      const written = writePgn(game);\n+      const again = parsePgn(written);\n+      // The output is clean PGN: the only diagnostics left are the malformed commands the source\n+      // already had (kept as comment text on purpose, so nothing is lost).\n+      const malformed = (o: PgnParseOutput, index: number) =>\n+        o.diagnostics.filter((d) => d.code === \"invalid-command\" && d.gameIndex === index).length;\n+      expect(\n+        again.diagnostics.filter((d) => d.code !== \"invalid-command\"),\n+        `${name} #${i}`,\n+      ).toEqual([]);\n+      expect(malformed(again, 0)).toBe(malformed(first, i));\n+      const back = okGames(again);\n+      expect(back).toHaveLength(1);\n+      expect(gameContentDiff(back[0] as Game, game), `${name} #${i}`).toBeNull();\n+      // From the first write on, writing is a fixed point: the same bytes again.\n+      expect(writePgn(back[0] as Game)).toBe(written);\n+    }\n+  });\n+});\n+\n+describe(\"determinism\", () => {\n+  it(\"writes byte-identical output across runs and independently parsed copies\", () => {\n+    for (const name of fixtureNames) {\n+      const a = okGames(parsePgn(fixture(name)));\n+      const b = okGames(parsePgn(fixture(name)));\n+      expect(writePgnGames(a)).toBe(writePgnGames(b));\n+      expect(writePgnGames(a)).toBe(writePgnGames(a));\n+    }\n+  });\n+});\n+\n+// Golden files: the exact expected output, reviewed by a human once and then pinned. A change in\n+// formatting shows up as a readable diff of a .pgn file. Regenerate with UPDATE_GOLDEN=1.\n+const GOLDEN: readonly { out: string; input: string; options?: PgnWriteOptions }[] = [\n+  { out: \"annotated.pgn\", input: \"annotated.pgn\" },\n+  {\n+    out: \"annotated-symbolic-unwrapped.pgn\",\n+    input: \"annotated.pgn\",\n+    options: { nags: \"symbolic\", maxLineLength: null },\n+  },\n+  { out: \"annotated-mainline.pgn\", input: \"annotated.pgn\", options: { mainlineOnly: true } },\n+  { out: \"variations.pgn\", input: \"variations.pgn\" },\n+  { out: \"commands.pgn\", input: \"commands.pgn\" },\n+  { out: \"setup.pgn\", input: \"setup.pgn\" },\n+  { out: \"roster.pgn\", input: \"roster.pgn\" },\n+];\n+\n+describe(\"golden files (test-vectors/pgn/golden)\", () => {\n+  it.each(GOLDEN)(\"$out\", ({ out, input, options }) => {\n+    const written = writePgnGames(okGames(parsePgn(fixture(input))), options);\n+    const path = new URL(`golden/${out}`, VECTORS);\n+    if (process.env[\"UPDATE_GOLDEN\"] === \"1\") writeFileSync(path, written);\n+    expect(written).toBe(readFileSync(path, \"utf8\"));\n+  });\n+});\n+\n+describe(\"tag pairs\", () => {\n+  it(\"writes the full roster first, in order, with placeholders, then the rest in input order\", () => {\n+    const game = createGame({\n+      headers: { Annotator: \"me\", White: \"Kasparov\", ECO: \"B90\", Result: \"0-1\" },\n+      result: \"1-0\",\n+    });\n+    expect(pgnTags(game)).toEqual([\n+      [\"Event\", \"?\"],\n+      [\"Site\", \"?\"],\n+      [\"Date\", \"????.??.??\"],\n+      [\"Round\", \"?\"],\n+      [\"White\", \"Kasparov\"],\n+      [\"Black\", \"?\"],\n+      [\"Result\", \"1-0\"], // the game's result wins over a stale header\n+      [\"Annotator\", \"me\"],\n+      [\"ECO\", \"B90\"],\n+    ]);\n+  });\n+\n+  it(\"escapes quotes and backslashes and keeps a tag on one line\", () => {\n+    expect(escapeTagValue('say \"hi\" \\\\o/')).toBe('say \\\\\"hi\\\\\" \\\\\\\\o/');\n+    expect(escapeTagValue(\"two\\nlines\\tand tab\")).toBe(\"two lines and tab\");\n+    const game = createGame({ headers: { Event: 'K \"O\" \\\\ 1' } });\n+    expect(writePgn(game)).toContain('[Event \"K \\\\\"O\\\\\" \\\\\\\\ 1\"]');\n+    expect(only(writePgn(game)).headers[\"Event\"]).toBe('K \"O\" \\\\ 1');\n+  });\n+\n+  it(\"skips header names the lexer could not read back\", () => {\n+    const game = createGame({ headers: { \"Bad Name\": \"x\", \"Bad]\": \"y\", Good_1: \"z\" } });\n+    expect(pgnTags(game).map(([n]) => n)).toEqual([\n+      \"Event\",\n+      \"Site\",\n+      \"Date\",\n+      \"Round\",\n+      \"White\",\n+      \"Black\",\n+      \"Result\",\n+      \"Good_1\",\n+    ]);\n+  });\n+\n+  it(\"derives SetUp and FEN from the start position, not from stale headers\", () => {\n+    const standard = createGame({ headers: { SetUp: \"0\" } });\n+    expect(writePgn(standard)).not.toContain(\"SetUp\");\n+    const fromFen = createGame({ position: fen(\"4k3/8/8/8/8/8/8/4K2R w K - 0 1\") });\n+    expect(writePgn(fromFen)).toContain('[SetUp \"1\"]\\n[FEN \"4k3/8/8/8/8/8/8/4K2R w K - 0 1\"]');\n+    // An explicit FEN tag of the standard start is kept (the author asked for it).\n+    const explicit = createGame({ headers: { FEN: \"whatever\", SetUp: \"1\" } });\n+    expect(writePgn(explicit)).toContain(\n+      '[FEN \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\"]',\n+    );\n+  });\n+\n+  it(\"adds Variant Chess960 only when castling needs it, and keeps an existing Variant\", () => {\n+    const c960 = createGame({\n+      position: fen(\"bqnb1rkr/pp3ppp/3ppn2/2p5/5P2/P2P4/NPP1P1PP/BQ1BNRKR w HFhf - 2 9\"),\n+    });\n+    expect(writePgn(c960)).toContain('[Variant \"Chess960\"]');\n+    const noRights = createGame({\n+      position: fen(\"bqnb1rkr/pp3ppp/3ppn2/2p5/5P2/P2P4/NPP1P1PP/BQ1BNRKR w - - 2 9\"),\n+    });\n+    expect(writePgn(noRights)).not.toContain(\"Variant\");\n+    const kept = createGame({\n+      headers: { Variant: \"From Position\" },\n+      position: fen(\"4k3/8/8/8/8/8/8/4K2R w K - 0 1\"),\n+    });\n+    expect(writePgn(kept)).toContain('[Variant \"From Position\"]');\n+    const blackRook = createGame({ position: fen(\"1r2k3/8/8/8/8/8/8/4K3 w b - 0 1\") });\n+    expect(writePgn(blackRook)).toContain('[Variant \"Chess960\"]');\n+    const kingMoved = createGame({ position: fen(\"r6k/8/8/8/8/8/8/4K3 w a - 0 1\") });\n+    expect(writePgn(kingMoved)).toContain('[Variant \"Chess960\"]');\n+  });\n+});\n+\n+describe(\"movetext\", () => {\n+  it(\"numbers moves from the FEN's fullmove number and writes N... for a Black start\", () => {\n+    const start = fen(\"4k3/8/8/8/8/8/8/4K2R b K - 3 41\");\n+    const g = play(createGame({ position: start }), \"\", \"e8d7\", \"e1g1\", \"d7e6\");\n+    expect(movetext(writePgn(g.game))).toBe(\"41... Kd7 42. O-O Ke6 *\");\n+  });\n+\n+  it(\"writes an empty game as just its result\", () => {\n+    expect(writePgn(createGame())).toMatch(/\\n\\n\\*\\n$/);\n+  });\n+\n+  it(\"repeats Black's move number after a comment or a variation, never inside a run\", () => {\n+    const g = only(\"1. e4 e5 {c} 2. Nf3 Nc6 (2... d6) 3. Bb5 *\");\n+    expect(movetext(writePgn(g))).toBe(\"1. e4 e5 { c } 2. Nf3 Nc6 (2... d6) 3. Bb5 *\");\n+  });\n+\n+  it(\"writes a variation's leading comment inside the parenthesis, before the number\", () => {\n+    const g = only(\"1. e4 e5 ({Sicilian} 1... c5 2. Nf3) 2. Nf3 *\");\n+    expect(movetext(writePgn(g))).toBe(\"1. e4 e5 ({ Sicilian } 1... c5 2. Nf3) 2. Nf3 *\");\n+  });\n+\n+  it(\"writes NAGs numerically by default and symbolically on request\", () => {\n+    let g = only(\"1. e4! $14 e5?! $32 2. Nf3 $146 *\");\n+    expect(movetext(writePgn(g))).toBe(\"1. e4 $1 $14 e5 $6 $32 2. Nf3 $146 *\");\n+    expect(movetext(writePgn(g, { nags: \"symbolic\" }))).toBe(\"1. e4! $14 e5?! $32 2. Nf3 $146 *\");\n+    // Two move-assessment NAGs: one glued, the other numeric (e4!? ! would not read back).\n+    g = unwrap(addNag(g, g.root.children[0]?.id as string, 2)).game;\n+    expect(movetext(writePgn(g, { nags: \"symbolic\" }))).toMatch(/^1\\. e4! \\$2 \\$14/);\n+    expect(gameContentDiff(only(writePgn(g, { nags: \"symbolic\" })), g)).toBeNull();\n+  });\n+\n+  it(\"writes clock, eval and shapes as commands, eval first (Lichess order)\", () => {\n+    let g = play(createGame(), \"\", \"e2e4\");\n+    g = unwrap(setClock(g.game, g.path, 61.5));\n+    g = unwrap(setEval(g.game, g.path, { cp: -35 }));\n+    g = unwrap(\n+      setShapes(g.game, g.path, [\n+        { orig: 28, dest: null, brush: \"red\" },\n+        { orig: 12, dest: 28, brush: \"green\" },\n+      ]),\n+    );\n+    g = unwrap(setComment(g.game, g.path, \"after\", \"  space\\n\\nnormalised  \"));\n+    expect(movetext(writePgn(g.game, { maxLineLength: null }))).toBe(\n+      \"1. e4 { [%eval -0.35] [%clk 0:01:01.5] [%cal Ge2e4] [%csl Re4] space normalised } *\",\n+    );\n+  });\n+\n+  it(\"writes a comment containing } as a ; comment, so its text survives\", () => {\n+    let g = play(createGame(), \"\", \"e2e4\", \"e7e5\");\n+    const e4 = g.path.split(\".\")[0] as string;\n+    g = unwrap(setComment(g.game, e4, \"after\", \"a } b\"));\n+    g = unwrap(setClock(g.game, e4, 60));\n+    const text = writePgn(g.game);\n+    expect(movetext(text)).toBe(\"1. e4 ; [%clk 0:01:00] a } b\\n1... e5 *\");\n+    expect(gameContentDiff(only(text), g.game)).toBeNull();\n+  });\n+\n+  it(\"puts ) on its own when a variation ends with a ; comment\", () => {\n+    let g = play(createGame(), \"\", \"e2e4\");\n+    const d4 = unwrap(addMove(g.game, \"\", uci(g.game, \"\", \"d2d4\")));\n+    g = unwrap(setComment(d4.game, d4.path, \"after\", \"}\"));\n+    const text = writePgn(g.game);\n+    expect(movetext(text)).toBe(\"1. e4 (1. d4 ; }\\n) *\");\n+    expect(gameContentDiff(only(text), g.game)).toBeNull();\n+  });\n+});\n+\n+describe(\"line wrapping\", () => {\n+  const long = okGames(parsePgn(fixture(\"annotated.pgn\")))[0] as Game;\n+\n+  it(\"keeps every line under 80 characters by default and breaks only between tokens\", () => {\n+    const lines = movetext(writePgn(long)).split(\"\\n\");\n+    expect(lines.length).toBeGreaterThan(3);\n+    for (const l of lines) expect(l.length).toBeLessThan(80);\n+    // a move number never ends a line: \"12.\" and \"O-O-O\" stay together\n+    for (const l of lines) expect(l).not.toMatch(/\\d\\.(\\.\\.)?$/);\n+  });\n+\n+  it(\"honours a custom width and gives an over-long word a line of its own\", () => {\n+    for (const width of [20, 40, 120]) {\n+      const text = writePgn(long, { maxLineLength: width });\n+      for (const l of movetext(text).split(\"\\n\")) {\n+        // only a ; comment (unbreakable to the end of its line) may run over\n+        if (!l.includes(\";\")) expect(l.length).toBeLessThanOrEqual(width);\n+      }\n+      expect(gameContentDiff(only(text), long)).toBeNull();\n+    }\n+    let g = play(createGame(), \"\", \"e2e4\");\n+    g = unwrap(setComment(g.game, g.path, \"after\", `${\"x\".repeat(100)} y`));\n+    expect(movetext(writePgn(g.game))).toBe(`1. e4\\n{ ${\"x\".repeat(100)}\\ny } *`);\n+  });\n+\n+  it(\"writes the movetext on one line when unwrapped (a ; comment still ends its line)\", () => {\n+    const lines = movetext(writePgn(long, { maxLineLength: null })).split(\"\\n\");\n+    expect(lines).toHaveLength(2);\n+    expect(lines[0]).toMatch(/; White sacrifices again } and wins$/);\n+  });\n+\n+  it(\"never starts a comment line with a tag-pair look-alike or a % escape\", () => {\n+    let g = play(createGame(), \"\", \"e2e4\");\n+    g = unwrap(setComment(g.game, g.path, \"after\", 'see [Event \"x\"] % here'));\n+    for (const width of [8, 10, 12, 14, 16, 20]) {\n+      const text = writePgn(g.game, { maxLineLength: width });\n+      expect(text.slice(text.indexOf(\"\\n\\n\"))).not.toMatch(/\\n(\\[Event|%)/);\n+      expect(gameContentDiff(only(text), g.game), `width ${width}`).toBeNull();\n+    }\n+  });\n+});\n+\n+describe(\"stripping options\", () => {\n+  const rich = only(fixture(\"annotated.pgn\").replace(\"6. Bc4 {\", \"6. Bc4 {[%clk 0:01:00] \"));\n+\n+  it(\"stripComments drops text, evals and shapes but keeps clocks\", () => {\n+    const text = movetext(writePgn(rich, { stripComments: true }));\n+    expect(text).not.toMatch(/Opera|%eval|%cal|%csl/);\n+    expect(text).toContain(\"{ [%clk 0:01:00] }\");\n+    expect(text).toContain(\"(3... exd4\");\n+  });\n+\n+  it(\"stripClocks drops only clocks\", () => {\n+    const text = movetext(writePgn(rich, { stripClocks: true }));\n+    expect(text).not.toContain(\"%clk\");\n+    expect(text).toContain(\"[%cal\");\n+  });\n+\n+  it(\"stripVariations keeps the mainline with its annotations\", () => {\n+    const text = movetext(writePgn(rich, { stripVariations: true }));\n+    expect(text).not.toContain(\"(\");\n+    expect(text).toContain(\"Bg4 $6 { This pin\");\n+  });\n+\n+  it(\"mainlineOnly writes the bare score\", () => {\n+    const text = movetext(writePgn(rich, { mainlineOnly: true }));\n+    expect(text).toMatch(/^1\\. e4 e5 2\\. Nf3 d6 3\\. d4 Bg4 4\\. dxe5/);\n+    expect(text).not.toMatch(/[{(;$]/);\n+    expect(text.endsWith(\"17. Rd8# 1-0\")).toBe(true);\n+  });\n+});\n"
+    },
+    {
+      "path": "packages/chess-core/src/pgn/writer.ts",
+      "added": 325,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/src/pgn/writer.ts b/packages/chess-core/src/pgn/writer.ts\nnew file mode 100644\nindex 0000000..469579f\n--- /dev/null\n+++ b/packages/chess-core/src/pgn/writer.ts\n@@ -0,0 +1,325 @@\n+// PGN writer: a `Game` tree back to PGN text. The inverse of parser.ts, held to one contract:\n+//\n+//   parse(write(parse(x))) has the same content as parse(x)      (equal.ts defines \"same\")\n+//\n+// and to one property: the output is canonical. It depends only on the game's content, never on\n+// the clock, a random number or a Map's iteration order, so the same game always gives the same\n+// bytes. That is what makes exports diffable, cacheable and hashable.\n+// See docs/learn/0026-canonical-serialisation-and-round-trips.md.\n+//\n+// Two stages, each simple on its own:\n+//   1. game tree -> a flat list of \"units\" (move number + SAN, a NAG, one comment word, ...)\n+//   2. units -> lines, filled greedily up to `maxLineLength` (PGN export format, \u00a78.2.6)\n+// Stage 2 only ever breaks a line *between* units, so wrapping can never split a token.\n+import { pieceAt } from \"../board.ts\";\n+import { toFen } from \"../fen.ts\";\n+import { moveToSan } from \"../notation.ts\";\n+import { type Position, positionsEqual, startingPosition } from \"../position.ts\";\n+import type { Game, Node } from \"../tree/types.ts\";\n+import { Color, PieceType } from \"../types.ts\";\n+import { formatCommands, formatShapes } from \"./commands.ts\";\n+\n+/** How `writePgn` formats a game. Every field is optional; the defaults give PGN export format. */\n+export interface PgnWriteOptions {\n+  /**\n+   * Longest movetext line, in characters. Default 79: the spec's export format asks for lines of\n+   * \"less than 80 printing characters\" so a file reads in an 80-column terminal. `null` writes\n+   * the movetext on one line (only a `;` comment forces a break). A single unit longer than the\n+   * limit (a very long word in a comment) gets a line of its own; it is never cut.\n+   */\n+  readonly maxLineLength?: number | null;\n+  /** `\"numeric\"` (default) writes `$1`; `\"symbolic\"` writes `!` `?` `!!` `??` `!?` `?!` for $1..$6. */\n+  readonly nags?: \"numeric\" | \"symbolic\";\n+  /** Drop comment text, `[%eval]` and arrows/squares (someone's commentary on the game). */\n+  readonly stripComments?: boolean;\n+  /** Write the mainline only, without `( ... )` variations. */\n+  readonly stripVariations?: boolean;\n+  /** Drop `[%clk]` (the clock is part of the game record, so it has its own switch). */\n+  readonly stripClocks?: boolean;\n+  /** Bare game score: strips comments, variations, clocks and NAGs. */\n+  readonly mainlineOnly?: boolean;\n+}\n+\n+/** The Seven Tag Roster in the order PGN requires (\u00a78.1.1). */\n+export const SEVEN_TAG_ROSTER = [\n+  \"Event\",\n+  \"Site\",\n+  \"Date\",\n+  \"Round\",\n+  \"White\",\n+  \"Black\",\n+  \"Result\",\n+] as const;\n+\n+/** What PGN writes for an unknown roster value (\u00a78.1.1). `Result` always comes from the game. */\n+export const ROSTER_PLACEHOLDERS: Readonly<Record<string, string>> = {\n+  Event: \"?\",\n+  Site: \"?\",\n+  Date: \"????.??.??\",\n+  Round: \"?\",\n+  White: \"?\",\n+  Black: \"?\",\n+};\n+\n+/** Tags the writer derives from the tree (the start position) instead of copying from `headers`. */\n+const SETUP_TAGS = new Set([\"Variant\", \"SetUp\", \"FEN\"]);\n+const ROSTER_SET = new Set<string>(SEVEN_TAG_ROSTER);\n+/** The characters the lexer accepts in a tag name. Other names cannot be written back. */\n+const TAG_NAME = /^[A-Za-z0-9_-]+$/;\n+const SYMBOL_BY_NAG: Readonly<Record<number, string>> = {\n+  1: \"!\",\n+  2: \"?\",\n+  3: \"!!\",\n+  4: \"??\",\n+  5: \"!?\",\n+  6: \"?!\",\n+};\n+\n+interface Settings {\n+  readonly maxLineLength: number;\n+  readonly symbolicNags: boolean;\n+  readonly comments: boolean;\n+  readonly variations: boolean;\n+  readonly clocks: boolean;\n+  readonly nags: boolean;\n+}\n+\n+function settings(options: PgnWriteOptions): Settings {\n+  const bare = options.mainlineOnly === true;\n+  return {\n+    maxLineLength:\n+      options.maxLineLength === null ? Number.POSITIVE_INFINITY : (options.maxLineLength ?? 79),\n+    symbolicNags: options.nags === \"symbolic\",\n+    comments: !bare && options.stripComments !== true,\n+    variations: !bare && options.stripVariations !== true,\n+    clocks: !bare && options.stripClocks !== true,\n+    nags: !bare,\n+  };\n+}\n+\n+/**\n+ * Writes one game as PGN: tag pairs, a blank line, the movetext, and a final newline.\n+ * Never throws for a valid `Game`, and the same game always produces the same string.\n+ */\n+export function writePgn(game: Game, options: PgnWriteOptions = {}): string {\n+  const tags = pgnTags(game).map(([name, value]) => `[${name} \"${escapeTagValue(value)}\"]`);\n+  return `${tags.join(\"\\n\")}\\n\\n${writeMovetext(game, settings(options))}\\n`;\n+}\n+\n+/** Writes several games, separated by a blank line (the layout of a `.pgn` database file). */\n+export function writePgnGames(games: readonly Game[], options: PgnWriteOptions = {}): string {\n+  return games.map((g) => writePgn(g, options)).join(\"\\n\");\n+}\n+\n+// ---------------------------------------------------------------------------------------------\n+// Tag pairs\n+// ---------------------------------------------------------------------------------------------\n+\n+/**\n+ * The tag pairs `writePgn` writes, in order:\n+ *   1. the Seven Tag Roster, always all seven (missing ones get their `?` placeholder; `Result`\n+ *      is the game's result, so header and movetext can never disagree);\n+ *   2. `Variant`, `SetUp`, `FEN` when the start position needs them (derived from the tree);\n+ *   3. every other header in the game's insertion order (the order of the source file).\n+ * Headers whose name the lexer could not read back are skipped.\n+ */\n+export function pgnTags(game: Game): [string, string][] {\n+  const headers = game.headers;\n+  const tags: [string, string][] = SEVEN_TAG_ROSTER.map((name) => [\n+    name,\n+    name === \"Result\" ? game.result : (headers[name] ?? (ROSTER_PLACEHOLDERS[name] as string)),\n+  ]);\n+  const start = game.root.position;\n+  const variant = headers[\"Variant\"] ?? (needsChess960(start) ? \"Chess960\" : undefined);\n+  if (variant !== undefined) tags.push([\"Variant\", variant]);\n+  if (headers[\"FEN\"] !== undefined || !positionsEqual(start, startingPosition())) {\n+    tags.push([\"SetUp\", \"1\"], [\"FEN\", toFen(start)]);\n+  }\n+  for (const [name, value] of Object.entries(headers)) {\n+    if (ROSTER_SET.has(name) || SETUP_TAGS.has(name) || !TAG_NAME.test(name)) continue;\n+    tags.push([name, value]);\n+  }\n+  return tags;\n+}\n+\n+/**\n+ * Escapes a tag value for `[Name \"value\"]`: `\\` and `\"` get a backslash (\u00a78.1). A tag pair must\n+ * fit on one line, so line breaks and tabs become spaces.\n+ */\n+export function escapeTagValue(value: string): string {\n+  return value.replace(/[\\\\\"]/g, \"\\\\$&\").replace(/[\\r\\n\\t]/g, \" \");\n+}\n+\n+/**\n+ * True when the castling rights only make sense in Chess960: a king that may castle but is not on\n+ * the e-file, or a castling rook not on the a/h file. Such a game needs `[Variant \"Chess960\"]`.\n+ */\n+export function needsChess960(position: Position): boolean {\n+  for (const color of [Color.White, Color.Black]) {\n+    const side = color === Color.White ? position.castling.white : position.castling.black;\n+    if (side.kingSide === null && side.queenSide === null) continue;\n+    const rank = color === Color.White ? 0 : 7;\n+    const king = pieceAt(position.board, rank * 8 + 4);\n+    if (king === null || king.type !== PieceType.King || king.color !== color) return true;\n+    if (side.kingSide !== null && side.kingSide !== 7) return true;\n+    if (side.queenSide !== null && side.queenSide !== 0) return true;\n+  }\n+  return false;\n+}\n+\n+// ---------------------------------------------------------------------------------------------\n+// Movetext, stage 1: tree -> units\n+// ---------------------------------------------------------------------------------------------\n+\n+/** The smallest piece of movetext. Stage 2 may break a line before a unit, never inside one. */\n+interface Unit {\n+  text: string;\n+  /** False when a line break before this unit would change how it reads back. */\n+  readonly breakable: boolean;\n+  /** A `;` comment: it runs to the end of the line, so a line break must follow it. */\n+  readonly lineComment: boolean;\n+}\n+\n+const unit = (text: string, breakable = true): Unit => ({ text, breakable, lineComment: false });\n+\n+function writeMovetext(game: Game, s: Settings): string {\n+  const units: Unit[] = [];\n+  const root = game.root;\n+  // PGN has one comment slot before the first move; the root's two slots both go there.\n+  pushComment(units, root.comments.before, null, s);\n+  pushComment(units, root.comments.after, root, s);\n+  const first = root.children[0];\n+  if (first !== undefined) writeLine(units, root, first, s);\n+  units.push(unit(game.result));\n+  return layout(units, s.maxLineLength);\n+}\n+\n+/**\n+ * Writes `first` (a child of `parent`) and then follows the mainline below it. After each\n+ * mainline move come its alternatives in parentheses: in PGN `1. e4 (1. d4) 1... e5`, the\n+ * variation `(1. d4)` replaces the move written just before it. Nesting is recursion, exactly\n+ * mirroring the parser's `line()`; the parser caps the depth, so the stack stays small.\n+ */\n+function writeLine(units: Unit[], parent: Node, first: Node, s: Settings): void {\n+  let p = parent;\n+  let n = first;\n+  let forceNumber = true; // a line always starts with a move number, even for Black (`1...`)\n+  for (;;) {\n+    forceNumber = writeMove(units, p, n, forceNumber, s);\n+    if (s.variations && n === p.children[0]) {\n+      for (const alt of p.children.slice(1)) {\n+        const start = units.length;\n+        writeLine(units, p, alt, s);\n+        (units[start] as Unit).text = `(${(units[start] as Unit).text}`;\n+        closeVariation(units);\n+        forceNumber = true; // `2... Nf6` after a variation, so the reader knows where we are\n+      }\n+    }\n+    const next = n.children[0];\n+    if (next === undefined) return;\n+    p = n;\n+    n = next;\n+  }\n+}\n+\n+/** `)` sticks to the last unit, unless that is a `;` comment, which would swallow it. */\n+function closeVariation(units: Unit[]): void {\n+  const last = units[units.length - 1] as Unit;\n+  if (last.lineComment) units.push(unit(\")\"));\n+  else last.text += \")\";\n+}\n+\n+/**\n+ * Writes one move: its \"before\" comment, move number, SAN, NAGs and \"after\" comment. Returns\n+ * whether the next move must repeat its number (after a comment, `e5 {good} 2. Nf3` is fine for\n+ * White, but Black needs `1... e5` so the reader is not lost).\n+ */\n+function writeMove(\n+  units: Unit[],\n+  parent: Node,\n+  node: Node,\n+  forceNumber: boolean,\n+  s: Settings,\n+): boolean {\n+  const force = pushComment(units, node.comments.before, null, s) || forceNumber;\n+  const position = parent.position;\n+  const n = position.fullmoveNumber;\n+  const number = position.turn === Color.White ? `${n}. ` : force ? `${n}... ` : \"\";\n+  // Every non-root node has a move; the root is never passed here.\n+  const san = moveToSan(position, node.move as NonNullable<Node[\"move\"]>);\n+  const nags = s.nags ? node.nags : [];\n+  // Symbolic mode glues the first of $1..$6 to the move (`e4!?`); any other NAG stays `$n`,\n+  // because `e4!?!` would read back as one unknown suffix.\n+  const glued = s.symbolicNags ? nags.find((g) => SYMBOL_BY_NAG[g] !== undefined) : undefined;\n+  units.push(unit(number + san + (glued === undefined ? \"\" : SYMBOL_BY_NAG[glued])));\n+  for (const g of nags) if (g !== glued) units.push(unit(`$${g}`));\n+  return pushComment(units, node.comments.after, node, s);\n+}\n+\n+/** The commands (`[%eval]`, `[%clk]`, `[%cal]`, `[%csl]`) of a node, in Lichess order. */\n+function commandParts(node: Node, s: Settings): string[] {\n+  const parts: string[] = [];\n+  if (s.comments && node.eval !== null) parts.push(formatCommands({ eval: node.eval }));\n+  if (s.clocks && node.clock !== null) parts.push(formatCommands({ clock: node.clock }));\n+  if (s.comments) {\n+    const arrows = formatShapes(node.shapes.filter((x) => x.dest !== null));\n+    const squares = formatShapes(node.shapes.filter((x) => x.dest === null));\n+    if (arrows !== \"\") parts.push(arrows);\n+    if (squares !== \"\") parts.push(squares);\n+  }\n+  return parts;\n+}\n+\n+/**\n+ * Pushes one comment: the commands of `node` (null: none) and the text, with its whitespace\n+ * collapsed to single spaces. Returns false when there was nothing to write.\n+ *\n+ * Braces: `{...}` cannot contain `}` and PGN has no escape for it. Instead of dropping or\n+ * replacing the character, a comment containing `}` is written as a `;` comment, which runs to\n+ * the end of the line and may contain anything. The text survives unchanged; the price is a\n+ * forced line break and a line that may exceed the limit.\n+ */\n+function pushComment(units: Unit[], text: string, node: Node | null, s: Settings): boolean {\n+  const words = s.comments ? text.split(/\\s+/).filter((w) => w !== \"\") : [];\n+  // Commands first: a stray `[%` in the text (`{ see [%foo }`) would otherwise reach forward to\n+  // the `]` of the next command and swallow it on the way back in.\n+  const parts = [...(node === null ? [] : commandParts(node, s)), ...words];\n+  if (parts.length === 0) return false;\n+  if (parts.some((p) => p.includes(\"}\"))) {\n+    units.push({ text: `; ${parts.join(\" \")}`, breakable: true, lineComment: true });\n+    return true;\n+  }\n+  parts[0] = `{ ${parts[0]}`;\n+  parts[parts.length - 1] = `${parts[parts.length - 1]} }`;\n+  // Never start a line inside a comment with `[Name` or `%`. Our lexer takes `[Name \"` at the\n+  // start of a line for a tag pair (its recovery from a missing `}`) and would cut the comment\n+  // short. The spec's `%` escape line (\u00a76) does not exempt comments, so a strict reader may drop it.\n+  for (const [i, p] of parts.entries()) units.push(unit(p, i === 0 || !/^(\\[[\\w-]|%)/.test(p)));\n+  return true;\n+}\n+\n+// ---------------------------------------------------------------------------------------------\n+// Movetext, stage 2: units -> lines\n+// ---------------------------------------------------------------------------------------------\n+\n+/**\n+ * Greedy line filling: put each unit on the current line if it fits, otherwise start a new line.\n+ * Greedy is what every PGN tool does (and optimal-fit like TeX buys nothing for movetext).\n+ */\n+function layout(units: readonly Unit[], maxLineLength: number): string {\n+  const lines: string[] = [];\n+  let line = \"\";\n+  for (const u of units) {\n+    if (line === \"\") line = u.text;\n+    else if (u.breakable && line.length + 1 + u.text.length > maxLineLength) {\n+      lines.push(line);\n+      line = u.text;\n+    } else line += ` ${u.text}`;\n+    if (u.lineComment) {\n+      lines.push(line);\n+      line = \"\";\n+    }\n+  }\n+  if (line !== \"\") lines.push(line);\n+  return lines.join(\"\\n\");\n+}\n"
+    },
+    {
+      "path": "packages/chess-core/test-vectors/pgn/annotated.pgn",
+      "added": 13,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/test-vectors/pgn/annotated.pgn b/packages/chess-core/test-vectors/pgn/annotated.pgn\nnew file mode 100644\nindex 0000000..f5f35ce\n--- /dev/null\n+++ b/packages/chess-core/test-vectors/pgn/annotated.pgn\n@@ -0,0 +1,13 @@\n+[Event \"Paris\"]\n+[Site \"Paris FRA\"]\n+[Date \"1858.??.??\"]\n+[Round \"?\"]\n+[White \"Morphy, Paul\"]\n+[Black \"Duke Karl / Count Isouard\"]\n+[Result \"1-0\"]\n+[ECO \"C41\"]\n+[Annotator \"Kingside test fixture\"]\n+\n+{The \"Opera Game\", played in a box at the Paris opera during a performance of The Barber of Seville. A model of rapid development.}\n+1. e4 e5 2. Nf3 d6 3. d4 Bg4?! {This pin is already dubious.} (3... exd4 {is the main line, keeping the centre tension} 4. Nxd4) 4. dxe5 Bxf3 (4... dxe5 5. Qxd8+ Kxd8 6. Nxe5 $16) 5. Qxf3 dxe5 6. Bc4 {[%cal Gc4f7,Gf3f7] Double attack on f7.} 6... Nf6 7. Qb3 $1 Qe7 8. Nc3 c6 9. Bg5 b5 $2 10. Nxb5! cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7! Rxd7 14. Rd1 Qe6 ; White sacrifices again } and wins\n+15. Bxd7+ Nxd7 16. Qb8+!! {[%csl Rb8] [%eval #1]} Nxb8 17. Rd8# 1-0\n"
+    },
+    {
+      "path": "packages/chess-core/test-vectors/pgn/golden/annotated-mainline.pgn",
+      "added": 13,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/test-vectors/pgn/golden/annotated-mainline.pgn b/packages/chess-core/test-vectors/pgn/golden/annotated-mainline.pgn\nnew file mode 100644\nindex 0000000..5932601\n--- /dev/null\n+++ b/packages/chess-core/test-vectors/pgn/golden/annotated-mainline.pgn\n@@ -0,0 +1,13 @@\n+[Event \"Paris\"]\n+[Site \"Paris FRA\"]\n+[Date \"1858.??.??\"]\n+[Round \"?\"]\n+[White \"Morphy, Paul\"]\n+[Black \"Duke Karl / Count Isouard\"]\n+[Result \"1-0\"]\n+[ECO \"C41\"]\n+[Annotator \"Kingside test fixture\"]\n+\n+1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7\n+8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7\n+14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0\n"
+    },
+    {
+      "path": "packages/chess-core/test-vectors/pgn/golden/annotated-symbolic-unwrapped.pgn",
+      "added": 12,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/test-vectors/pgn/golden/annotated-symbolic-unwrapped.pgn b/packages/chess-core/test-vectors/pgn/golden/annotated-symbolic-unwrapped.pgn\nnew file mode 100644\nindex 0000000..1b97423\n--- /dev/null\n+++ b/packages/chess-core/test-vectors/pgn/golden/annotated-symbolic-unwrapped.pgn\n@@ -0,0 +1,12 @@\n+[Event \"Paris\"]\n+[Site \"Paris FRA\"]\n+[Date \"1858.??.??\"]\n+[Round \"?\"]\n+[White \"Morphy, Paul\"]\n+[Black \"Duke Karl / Count Isouard\"]\n+[Result \"1-0\"]\n+[ECO \"C41\"]\n+[Annotator \"Kingside test fixture\"]\n+\n+{ The \"Opera Game\", played in a box at the Paris opera during a performance of The Barber of Seville. A model of rapid development. } 1. e4 e5 2. Nf3 d6 3. d4 Bg4?! { This pin is already dubious. } (3... exd4 { is the main line, keeping the centre tension } 4. Nxd4) 4. dxe5 Bxf3 (4... dxe5 5. Qxd8+ Kxd8 6. Nxe5 $16) 5. Qxf3 dxe5 6. Bc4 { [%cal Gc4f7,Gf3f7] Double attack on f7. } 6... Nf6 7. Qb3! Qe7 8. Nc3 c6 9. Bg5 b5? 10. Nxb5! cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7! Rxd7 14. Rd1 Qe6 ; White sacrifices again } and wins\n+15. Bxd7+ Nxd7 16. Qb8+!! { [%eval #1] [%csl Rb8] } 16... Nxb8 17. Rd8# 1-0\n"
+    },
+    {
+      "path": "packages/chess-core/test-vectors/pgn/golden/annotated.pgn",
+      "added": 18,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/test-vectors/pgn/golden/annotated.pgn b/packages/chess-core/test-vectors/pgn/golden/annotated.pgn\nnew file mode 100644\nindex 0000000..96c3b70\n--- /dev/null\n+++ b/packages/chess-core/test-vectors/pgn/golden/annotated.pgn\n@@ -0,0 +1,18 @@\n+[Event \"Paris\"]\n+[Site \"Paris FRA\"]\n+[Date \"1858.??.??\"]\n+[Round \"?\"]\n+[White \"Morphy, Paul\"]\n+[Black \"Duke Karl / Count Isouard\"]\n+[Result \"1-0\"]\n+[ECO \"C41\"]\n+[Annotator \"Kingside test fixture\"]\n+\n+{ The \"Opera Game\", played in a box at the Paris opera during a performance of\n+The Barber of Seville. A model of rapid development. } 1. e4 e5 2. Nf3 d6 3. d4\n+Bg4 $6 { This pin is already dubious. } (3... exd4 { is the main line, keeping\n+the centre tension } 4. Nxd4) 4. dxe5 Bxf3 (4... dxe5 5. Qxd8+ Kxd8 6. Nxe5\n+$16) 5. Qxf3 dxe5 6. Bc4 { [%cal Gc4f7,Gf3f7] Double attack on f7. } 6... Nf6\n+7. Qb3 $1 Qe7 8. Nc3 c6 9. Bg5 b5 $2 10. Nxb5 $1 cxb5 11. Bxb5+ Nbd7 12. O-O-O\n+Rd8 13. Rxd7 $1 Rxd7 14. Rd1 Qe6 ; White sacrifices again } and wins\n+15. Bxd7+ Nxd7 16. Qb8+ $3 { [%eval #1] [%csl Rb8] } 16... Nxb8 17. Rd8# 1-0\n"
+    },
+    {
+      "path": "packages/chess-core/test-vectors/pgn/golden/commands.pgn",
+      "added": 31,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/test-vectors/pgn/golden/commands.pgn b/packages/chess-core/test-vectors/pgn/golden/commands.pgn\nnew file mode 100644\nindex 0000000..76a70fb\n--- /dev/null\n+++ b/packages/chess-core/test-vectors/pgn/golden/commands.pgn\n@@ -0,0 +1,31 @@\n+[Event \"Lichess style\"]\n+[Site \"?\"]\n+[Date \"????.??.??\"]\n+[Round \"?\"]\n+[White \"?\"]\n+[Black \"?\"]\n+[Result \"1-0\"]\n+\n+1. e4 { [%eval 0.17] [%clk 0:03:00] } 1... c5 { [%eval 0.35] [%clk 0:02:59] }\n+2. Nf3 { [%eval #3] [%clk 0:02:58] good } 1-0\n+\n+[Event \"chess.com style\"]\n+[Site \"?\"]\n+[Date \"????.??.??\"]\n+[Round \"?\"]\n+[White \"?\"]\n+[Black \"?\"]\n+[Result \"*\"]\n+\n+1. d4 { [%clk 0:09:58.7] } 1... d5 { [%clk 0:09:57.1] } 2. c4\n+{ [%cal Gc4d5,Rb1c3] [%csl Rd4,Gd5] [%emt 0:00:03] [%foo bar] hello } *\n+\n+[Event \"malformed commands\"]\n+[Site \"?\"]\n+[Date \"????.??.??\"]\n+[Round \"?\"]\n+[White \"?\"]\n+[Black \"?\"]\n+[Result \"*\"]\n+\n+1. e4 { [%clk soon] [%eval abc] [%cal Zz9] text } *\n"
+    },
+    {
+      "path": "packages/chess-core/test-vectors/pgn/golden/roster.pgn",
+      "added": 21,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/test-vectors/pgn/golden/roster.pgn b/packages/chess-core/test-vectors/pgn/golden/roster.pgn\nnew file mode 100644\nindex 0000000..91c61f8\n--- /dev/null\n+++ b/packages/chess-core/test-vectors/pgn/golden/roster.pgn\n@@ -0,0 +1,21 @@\n+[Event \"Kingside \\\"Open\\\" 2026\"]\n+[Site \"Pune, IN\"]\n+[Date \"2026.03.14\"]\n+[Round \"3\"]\n+[White \"O'Brien, Aoife \\\\ Jr.\"]\n+[Black \"Zhang, Wei\"]\n+[Result \"1-0\"]\n+[WhiteElo \"2410\"]\n+[Annotator \"hand-written\"]\n+\n+1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0\n+\n+[Event \"Second game, same file\"]\n+[Site \"?\"]\n+[Date \"????.??.??\"]\n+[Round \"?\"]\n+[White \"?\"]\n+[Black \"?\"]\n+[Result \"1/2-1/2\"]\n+\n+1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 h6 7. Bh4 b6 1/2-1/2\n"
+    },
+    {
+      "path": "packages/chess-core/test-vectors/pgn/golden/setup.pgn",
+      "added": 34,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/test-vectors/pgn/golden/setup.pgn b/packages/chess-core/test-vectors/pgn/golden/setup.pgn\nnew file mode 100644\nindex 0000000..0168e94\n--- /dev/null\n+++ b/packages/chess-core/test-vectors/pgn/golden/setup.pgn\n@@ -0,0 +1,34 @@\n+[Event \"FEN with SetUp\"]\n+[Site \"?\"]\n+[Date \"????.??.??\"]\n+[Round \"?\"]\n+[White \"?\"]\n+[Black \"?\"]\n+[Result \"*\"]\n+[SetUp \"1\"]\n+[FEN \"4k3/8/8/8/8/8/8/4K2R w K - 0 1\"]\n+\n+1. O-O Kd7 *\n+\n+[Event \"Chess960\"]\n+[Site \"?\"]\n+[Date \"????.??.??\"]\n+[Round \"?\"]\n+[White \"?\"]\n+[Black \"?\"]\n+[Result \"*\"]\n+[Variant \"Chess960\"]\n+[SetUp \"1\"]\n+[FEN \"bqnb1rkr/pp3ppp/3ppn2/2p5/5P2/P2P4/NPP1P1PP/BQ1BNRKR w KQkq - 2 9\"]\n+\n+9. g3 Nb6 *\n+\n+[Event \"after the broken ones\"]\n+[Site \"?\"]\n+[Date \"????.??.??\"]\n+[Round \"?\"]\n+[White \"?\"]\n+[Black \"?\"]\n+[Result \"*\"]\n+\n+1. c4 *\n"
+    },
+    {
+      "path": "packages/chess-core/test-vectors/pgn/golden/variations.pgn",
+      "added": 11,
+      "removed": 0,
+      "status": "added",
+      "patch": "diff --git a/packages/chess-core/test-vectors/pgn/golden/variations.pgn b/packages/chess-core/test-vectors/pgn/golden/variations.pgn\nnew file mode 100644\nindex 0000000..05828ff\n--- /dev/null\n+++ b/packages/chess-core/test-vectors/pgn/golden/variations.pgn\n@@ -0,0 +1,11 @@\n+[Event \"Variations, comments and NAGs\"]\n+[Site \"?\"]\n+[Date \"????.??.??\"]\n+[Round \"?\"]\n+[White \"?\"]\n+[Black \"?\"]\n+[Result \"1-0\"]\n+\n+{ Opening comment } 1. e4 { best by test } 1... e5 $1 (1... c5 { Sicilian }\n+2. Nf3 (2. c3 $5) 2... d6) 2. Nf3 Nc6 { line comment } 3. Bb5 $5 a6 $6\n+(3... Nf6 4. O-O Nxe4 (4... Bc5)) 4. Ba4 1-0\n"
+    }
+  ],
+  "questions": [
+    {
+      "id": "default",
+      "label": "Annotated export",
+      "title": "Which variations survive export?",
+      "source": "packages/chess-core/src/pgn/writer.ts",
+      "sourceLine": 104,
+      "test": "packages/chess-core/src/pgn/writer.test.ts",
+      "testLine": 98,
+      "kind": "pgn",
+      "probe": {
+        "tree": {
+          "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+          "san": "Starting position",
+          "children": [
+            {
+              "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+              "san": "e4",
+              "children": [
+                {
+                  "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+                  "san": "e5",
+                  "children": [
+                    {
+                      "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+                      "san": "Nf3",
+                      "children": [
+                        {
+                          "fen": "rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
+                          "san": "d6",
+                          "children": [
+                            {
+                              "fen": "rnbqkbnr/ppp2ppp/3p4/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3",
+                              "san": "d4",
+                              "children": [
+                                {
+                                  "fen": "rn1qkbnr/ppp2ppp/3p4/4p3/3PP1b1/5N2/PPP2PPP/RNBQKB1R w KQkq - 1 4",
+                                  "san": "Bg4",
+                                  "children": [
+                                    {
+                                      "fen": "rn1qkbnr/ppp2ppp/3p4/4P3/4P1b1/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 4",
+                                      "san": "dxe5",
+                                      "children": [
+                                        {
+                                          "fen": "rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5b2/PPP2PPP/RNBQKB1R w KQkq - 0 5",
+                                          "san": "Bxf3",
+                                          "children": [
+                                            {
+                                              "fen": "rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5Q2/PPP2PPP/RNB1KB1R b KQkq - 0 5",
+                                              "san": "Qxf3",
+                                              "children": [
+                                                {
+                                                  "fen": "rn1qkbnr/ppp2ppp/8/4p3/4P3/5Q2/PPP2PPP/RNB1KB1R w KQkq - 0 6",
+                                                  "san": "dxe5",
+                                                  "children": [
+                                                    {
+                                                      "fen": "rn1qkbnr/ppp2ppp/8/4p3/2B1P3/5Q2/PPP2PPP/RNB1K2R b KQkq - 1 6",
+                                                      "san": "Bc4",
+                                                      "children": [
+                                                        {
+                                                          "fen": "rn1qkb1r/ppp2ppp/5n2/4p3/2B1P3/5Q2/PPP2PPP/RNB1K2R w KQkq - 2 7",
+                                                          "san": "Nf6",
+                                                          "children": [
+                                                            {
+                                                              "fen": "rn1qkb1r/ppp2ppp/5n2/4p3/2B1P3/1Q6/PPP2PPP/RNB1K2R b KQkq - 3 7",
+                                                              "san": "Qb3",
+                                                              "children": [
+                                                                {
+                                                                  "fen": "rn2kb1r/ppp1qppp/5n2/4p3/2B1P3/1Q6/PPP2PPP/RNB1K2R w KQkq - 4 8",
+                                                                  "san": "Qe7",
+                                                                  "children": [
+                                                                    {
+                                                                      "fen": "rn2kb1r/ppp1qppp/5n2/4p3/2B1P3/1QN5/PPP2PPP/R1B1K2R b KQkq - 5 8",
+                                                                      "san": "Nc3",
+                                                                      "children": [
+                                                                        {
+                                                                          "fen": "rn2kb1r/pp2qppp/2p2n2/4p3/2B1P3/1QN5/PPP2PPP/R1B1K2R w KQkq - 0 9",
+                                                                          "san": "c6",
+                                                                          "children": [
+                                                                            {
+                                                                              "fen": "rn2kb1r/pp2qppp/2p2n2/4p1B1/2B1P3/1QN5/PPP2PPP/R3K2R b KQkq - 1 9",
+                                                                              "san": "Bg5",
+                                                                              "children": [
+                                                                                {
+                                                                                  "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+                                                                                  "san": "b5",
+                                                                                  "children": [
+                                                                                    {
+                                                                                      "fen": "rn2kb1r/p3qppp/2p2n2/1N2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 10",
+                                                                                      "san": "Nxb5",
+                                                                                      "children": [
+                                                                                        {
+                                                                                          "fen": "rn2kb1r/p3qppp/5n2/1p2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R w KQkq - 0 11",
+                                                                                          "san": "cxb5",
+                                                                                          "children": [
+                                                                                            {
+                                                                                              "fen": "rn2kb1r/p3qppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 11",
+                                                                                              "san": "Bxb5+",
+                                                                                              "children": [
+                                                                                                {
+                                                                                                  "fen": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R w KQkq - 1 12",
+                                                                                                  "san": "Nbd7",
+                                                                                                  "children": [
+                                                                                                    {
+                                                                                                      "fen": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R b kq - 2 12",
+                                                                                                      "san": "O-O-O",
+                                                                                                      "children": [
+                                                                                                        {
+                                                                                                          "fen": "3rkb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R w k - 3 13",
+                                                                                                          "san": "Rd8",
+                                                                                                          "children": [
+                                                                                                            {
+                                                                                                              "fen": "3rkb1r/p2Rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2K4R b k - 0 13",
+                                                                                                              "san": "Rxd7",
+                                                                                                              "children": [
+                                                                                                                {
+                                                                                                                  "fen": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2K4R w k - 0 14",
+                                                                                                                  "san": "Rxd7",
+                                                                                                                  "children": [
+                                                                                                                    {
+                                                                                                                      "fen": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 1 14",
+                                                                                                                      "san": "Rd1",
+                                                                                                                      "children": [
+                                                                                                                        {
+                                                                                                                          "fen": "4kb1r/p2r1ppp/4qn2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 2 15",
+                                                                                                                          "san": "Qe6",
+                                                                                                                          "children": [
+                                                                                                                            {
+                                                                                                                              "fen": "4kb1r/p2B1ppp/4qn2/4p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 0 15",
+                                                                                                                              "san": "Bxd7+",
+                                                                                                                              "children": [
+                                                                                                                                {
+                                                                                                                                  "fen": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16",
+                                                                                                                                  "san": "Nxd7",
+                                                                                                                                  "children": [
+                                                                                                                                    {
+                                                                                                                                      "fen": "1Q2kb1r/p2n1ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 b k - 1 16",
+                                                                                                                                      "san": "Qb8+",
+                                                                                                                                      "children": [
+                                                                                                                                        {
+                                                                                                                                          "fen": "1n2kb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 w k - 0 17",
+                                                                                                                                          "san": "Nxb8",
+                                                                                                                                          "children": [
+                                                                                                                                            {
+                                                                                                                                              "fen": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17",
+                                                                                                                                              "san": "Rd8#",
+                                                                                                                                              "children": []
+                                                                                                                                            }
+                                                                                                                                          ]
+                                                                                                                                        }
+                                                                                                                                      ]
+                                                                                                                                    }
+                                                                                                                                  ]
+                                                                                                                                }
+                                                                                                                              ]
+                                                                                                                            }
+                                                                                                                          ]
+                                                                                                                        }
+                                                                                                                      ]
+                                                                                                                    }
+                                                                                                                  ]
+                                                                                                                }
+                                                                                                              ]
+                                                                                                            }
+                                                                                                          ]
+                                                                                                        }
+                                                                                                      ]
+                                                                                                    }
+                                                                                                  ]
+                                                                                                }
+                                                                                              ]
+                                                                                            }
+                                                                                          ]
+                                                                                        }
+                                                                                      ]
+                                                                                    }
+                                                                                  ]
+                                                                                }
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "fen": "rn1qkbnr/ppp2ppp/8/4p3/4P1b1/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 5",
+                                          "san": "dxe5",
+                                          "children": [
+                                            {
+                                              "fen": "rn1Qkbnr/ppp2ppp/8/4p3/4P1b1/5N2/PPP2PPP/RNB1KB1R b KQkq - 0 5",
+                                              "san": "Qxd8+",
+                                              "children": [
+                                                {
+                                                  "fen": "rn1k1bnr/ppp2ppp/8/4p3/4P1b1/5N2/PPP2PPP/RNB1KB1R w KQ - 0 6",
+                                                  "san": "Kxd8",
+                                                  "children": [
+                                                    {
+                                                      "fen": "rn1k1bnr/ppp2ppp/8/4N3/4P1b1/8/PPP2PPP/RNB1KB1R b KQ - 0 6",
+                                                      "san": "Nxe5",
+                                                      "children": []
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "fen": "rnbqkbnr/ppp2ppp/3p4/8/3pP3/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 4",
+                                  "san": "exd4",
+                                  "children": [
+                                    {
+                                      "fen": "rnbqkbnr/ppp2ppp/3p4/8/3NP3/8/PPP2PPP/RNBQKB1R b KQkq - 0 4",
+                                      "san": "Nxd4",
+                                      "children": []
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "fixture": "packages/chess-core/test-vectors/pgn/golden/annotated.pgn",
+        "positions": 33,
+        "nodes": 39,
+        "text": "[Event \"Paris\"]\n[Site \"Paris FRA\"]\n[Date \"1858.??.??\"]\n[Round \"?\"]\n[White \"Morphy, Paul\"]\n[Black \"Duke Karl / Count Isouard\"]\n[Result \"1-0\"]\n[ECO \"C41\"]\n[Annotator \"Kingside test fixture\"]\n\n{ The \"Opera Game\", played in a box at the Paris opera during a performance of\nThe Barber of Seville. A model of rapid development. } 1. e4 e5 2. Nf3 d6 3. d4\nBg4 $6 { This pin is already dubious. } (3... exd4 { is the main line, keeping\nthe centre tension } 4. Nxd4) 4. dxe5 Bxf3 (4... dxe5 5. Qxd8+ Kxd8 6. Nxe5\n$16) 5. Qxf3 dxe5 6. Bc4 { [%cal Gc4f7,Gf3f7] Double attack on f7. } 6... Nf6\n7. Qb3 $1 Qe7 8. Nc3 c6 9. Bg5 b5 $2 10. Nxb5 $1 cxb5 11. Bxb5+ Nbd7 12. O-O-O\nRd8 13. Rxd7 $1 Rxd7 14. Rd1 Qe6 ; White sacrifices again } and wins\n15. Bxd7+ Nxd7 16. Qb8+ $3 { [%eval #1] [%csl Rb8] } 16... Nxb8 17. Rd8# 1-0\n"
+      }
+    },
+    {
+      "id": "mainline",
+      "label": "Mainline export",
+      "title": "What does mainline-only remove?",
+      "source": "packages/chess-core/src/pgn/writer.ts",
+      "sourceLine": 104,
+      "test": "packages/chess-core/src/pgn/writer.test.ts",
+      "testLine": 98,
+      "kind": "pgn",
+      "probe": {
+        "tree": {
+          "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+          "san": "Starting position",
+          "children": [
+            {
+              "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+              "san": "e4",
+              "children": [
+                {
+                  "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+                  "san": "e5",
+                  "children": [
+                    {
+                      "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+                      "san": "Nf3",
+                      "children": [
+                        {
+                          "fen": "rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
+                          "san": "d6",
+                          "children": [
+                            {
+                              "fen": "rnbqkbnr/ppp2ppp/3p4/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3",
+                              "san": "d4",
+                              "children": [
+                                {
+                                  "fen": "rn1qkbnr/ppp2ppp/3p4/4p3/3PP1b1/5N2/PPP2PPP/RNBQKB1R w KQkq - 1 4",
+                                  "san": "Bg4",
+                                  "children": [
+                                    {
+                                      "fen": "rn1qkbnr/ppp2ppp/3p4/4P3/4P1b1/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 4",
+                                      "san": "dxe5",
+                                      "children": [
+                                        {
+                                          "fen": "rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5b2/PPP2PPP/RNBQKB1R w KQkq - 0 5",
+                                          "san": "Bxf3",
+                                          "children": [
+                                            {
+                                              "fen": "rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5Q2/PPP2PPP/RNB1KB1R b KQkq - 0 5",
+                                              "san": "Qxf3",
+                                              "children": [
+                                                {
+                                                  "fen": "rn1qkbnr/ppp2ppp/8/4p3/4P3/5Q2/PPP2PPP/RNB1KB1R w KQkq - 0 6",
+                                                  "san": "dxe5",
+                                                  "children": [
+                                                    {
+                                                      "fen": "rn1qkbnr/ppp2ppp/8/4p3/2B1P3/5Q2/PPP2PPP/RNB1K2R b KQkq - 1 6",
+                                                      "san": "Bc4",
+                                                      "children": [
+                                                        {
+                                                          "fen": "rn1qkb1r/ppp2ppp/5n2/4p3/2B1P3/5Q2/PPP2PPP/RNB1K2R w KQkq - 2 7",
+                                                          "san": "Nf6",
+                                                          "children": [
+                                                            {
+                                                              "fen": "rn1qkb1r/ppp2ppp/5n2/4p3/2B1P3/1Q6/PPP2PPP/RNB1K2R b KQkq - 3 7",
+                                                              "san": "Qb3",
+                                                              "children": [
+                                                                {
+                                                                  "fen": "rn2kb1r/ppp1qppp/5n2/4p3/2B1P3/1Q6/PPP2PPP/RNB1K2R w KQkq - 4 8",
+                                                                  "san": "Qe7",
+                                                                  "children": [
+                                                                    {
+                                                                      "fen": "rn2kb1r/ppp1qppp/5n2/4p3/2B1P3/1QN5/PPP2PPP/R1B1K2R b KQkq - 5 8",
+                                                                      "san": "Nc3",
+                                                                      "children": [
+                                                                        {
+                                                                          "fen": "rn2kb1r/pp2qppp/2p2n2/4p3/2B1P3/1QN5/PPP2PPP/R1B1K2R w KQkq - 0 9",
+                                                                          "san": "c6",
+                                                                          "children": [
+                                                                            {
+                                                                              "fen": "rn2kb1r/pp2qppp/2p2n2/4p1B1/2B1P3/1QN5/PPP2PPP/R3K2R b KQkq - 1 9",
+                                                                              "san": "Bg5",
+                                                                              "children": [
+                                                                                {
+                                                                                  "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
+                                                                                  "san": "b5",
+                                                                                  "children": [
+                                                                                    {
+                                                                                      "fen": "rn2kb1r/p3qppp/2p2n2/1N2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 10",
+                                                                                      "san": "Nxb5",
+                                                                                      "children": [
+                                                                                        {
+                                                                                          "fen": "rn2kb1r/p3qppp/5n2/1p2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R w KQkq - 0 11",
+                                                                                          "san": "cxb5",
+                                                                                          "children": [
+                                                                                            {
+                                                                                              "fen": "rn2kb1r/p3qppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 11",
+                                                                                              "san": "Bxb5+",
+                                                                                              "children": [
+                                                                                                {
+                                                                                                  "fen": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R w KQkq - 1 12",
+                                                                                                  "san": "Nbd7",
+                                                                                                  "children": [
+                                                                                                    {
+                                                                                                      "fen": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R b kq - 2 12",
+                                                                                                      "san": "O-O-O",
+                                                                                                      "children": [
+                                                                                                        {
+                                                                                                          "fen": "3rkb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R w k - 3 13",
+                                                                                                          "san": "Rd8",
+                                                                                                          "children": [
+                                                                                                            {
+                                                                                                              "fen": "3rkb1r/p2Rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2K4R b k - 0 13",
+                                                                                                              "san": "Rxd7",
+                                                                                                              "children": [
+                                                                                                                {
+                                                                                                                  "fen": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2K4R w k - 0 14",
+                                                                                                                  "san": "Rxd7",
+                                                                                                                  "children": [
+                                                                                                                    {
+                                                                                                                      "fen": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 1 14",
+                                                                                                                      "san": "Rd1",
+                                                                                                                      "children": [
+                                                                                                                        {
+                                                                                                                          "fen": "4kb1r/p2r1ppp/4qn2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 2 15",
+                                                                                                                          "san": "Qe6",
+                                                                                                                          "children": [
+                                                                                                                            {
+                                                                                                                              "fen": "4kb1r/p2B1ppp/4qn2/4p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 0 15",
+                                                                                                                              "san": "Bxd7+",
+                                                                                                                              "children": [
+                                                                                                                                {
+                                                                                                                                  "fen": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16",
+                                                                                                                                  "san": "Nxd7",
+                                                                                                                                  "children": [
+                                                                                                                                    {
+                                                                                                                                      "fen": "1Q2kb1r/p2n1ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 b k - 1 16",
+                                                                                                                                      "san": "Qb8+",
+                                                                                                                                      "children": [
+                                                                                                                                        {
+                                                                                                                                          "fen": "1n2kb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 w k - 0 17",
+                                                                                                                                          "san": "Nxb8",
+                                                                                                                                          "children": [
+                                                                                                                                            {
+                                                                                                                                              "fen": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17",
+                                                                                                                                              "san": "Rd8#",
+                                                                                                                                              "children": []
+                                                                                                                                            }
+                                                                                                                                          ]
+                                                                                                                                        }
+                                                                                                                                      ]
+                                                                                                                                    }
+                                                                                                                                  ]
+                                                                                                                                }
+                                                                                                                              ]
+                                                                                                                            }
+                                                                                                                          ]
+                                                                                                                        }
+                                                                                                                      ]
+                                                                                                                    }
+                                                                                                                  ]
+                                                                                                                }
+                                                                                                              ]
+                                                                                                            }
+                                                                                                          ]
+                                                                                                        }
+                                                                                                      ]
+                                                                                                    }
+                                                                                                  ]
+                                                                                                }
+                                                                                              ]
+                                                                                            }
+                                                                                          ]
+                                                                                        }
+                                                                                      ]
+                                                                                    }
+                                                                                  ]
+                                                                                }
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "fixture": "packages/chess-core/test-vectors/pgn/golden/annotated-mainline.pgn",
+        "positions": 33,
+        "nodes": 33,
+        "text": "[Event \"Paris\"]\n[Site \"Paris FRA\"]\n[Date \"1858.??.??\"]\n[Round \"?\"]\n[White \"Morphy, Paul\"]\n[Black \"Duke Karl / Count Isouard\"]\n[Result \"1-0\"]\n[ECO \"C41\"]\n[Annotator \"Kingside test fixture\"]\n\n1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7\n8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7\n14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0\n"
+      }
+    }
+  ]
+}
