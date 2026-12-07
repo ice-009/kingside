@@ -15,7 +15,10 @@ export const routes: RouteObject[] = [
       { path: "games/:id", lazy: () => import("./routes/game.tsx") },
       // Developer pages exist only in dev builds; the bundler drops this branch in production.
       ...(import.meta.env.DEV
-        ? [{ path: "dev/board", lazy: () => import("./routes/dev-board.tsx") }]
+        ? [
+            { path: "dev/board", lazy: () => import("./routes/dev-board.tsx") },
+            { path: "dev/pr-review", lazy: () => import("./routes/dev-pr-review.tsx") },
+          ]
         : []),
       { path: "*", lazy: () => import("./routes/not-found.tsx") },
     ],

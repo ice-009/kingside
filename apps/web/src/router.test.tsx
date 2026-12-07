@@ -132,6 +132,16 @@ describe("routes", () => {
 });
 
 describe("developer routes", () => {
+  it("links the developer review page to the companion and its plan", async () => {
+    renderAt("/dev/pr-review");
+    expect(
+      (await screen.findByRole("link", { name: "Open review workspace" })).getAttribute("href"),
+    ).toBe("http://127.0.0.1:4173/");
+    expect(screen.getByRole("link", { name: /distribution plan/ }).getAttribute("href")).toBe(
+      "http://127.0.0.1:4173/dev/plan",
+    );
+  });
+
   it("serves the Board demo page in dev builds", async () => {
     renderAt("/dev/board");
     expect(await screen.findByRole("heading", { level: 1, name: "Board (dev)" })).toBeTruthy();
