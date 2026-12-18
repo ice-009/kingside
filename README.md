@@ -1,14 +1,13 @@
-# Kingside
+# Kingside · Chess database and game review
 
 [![CI](https://github.com/ice-009/kingside/actions/workflows/ci.yml/badge.svg)](https://github.com/ice-009/kingside/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 
-A chess database and game-review platform for web, desktop and mobile.
+How do you find a chess position across millions of games, even when the moves arrived in a different order? Kingside is a chess database in development. Its [chess core](packages/chess-core/src) includes move generation, PGN parsing and Zobrist hashing.
 
-- **Database**: millions of over-the-board games, an opening tree, search by position, material, pawn structure and pattern, player profiles, opponent preparation, and personal annotated databases. The scope is that of ChessBase.
-- **Review**: import your chess.com or Lichess games and get an engine review that also knows master practice: where you left theory, what the masters played, and model games for your pawn structure.
+**Start with the code** · [Parse a game](packages/chess-core/src/pgn/parser.ts) · [Hash a position](packages/chess-core/src/zobrist.ts) · [Read the engineering notes](docs/learn/README.md)
 
-> **Project status: M0 (groundwork).** Nothing is released yet. The monorepo, tooling, CI and Rust workspace exist; the product code starts now. Throughout this README every part is marked **Built**, **Decided** (an accepted ADR, not built yet) or **Planned** (tracked in an issue). See the [roadmap](#roadmap) and the [issues](https://github.com/ice-009/kingside/issues).
+**Planned features** include opening trees, searches by material and pawn structure, and engine reviews of Chess.com and Lichess games. The web app still has placeholder routes. Follow the [roadmap](#roadmap) or try [ChessCoach](https://chess-coach-psi-tawny.vercel.app/) for playable training and Stockfish analysis today.
 
 Kingside is also built as a learning project: every pull request explains the system-design ideas behind it, and the [learning notes](docs/learn/README.md) collect them.
 
