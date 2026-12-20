@@ -7,6 +7,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./eval": "./src/eval/index.ts",
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {
@@ -22,6 +23,7 @@
     "@biomejs/biome": "catalog:",
     "@kingside/tsconfig": "workspace:*",
     "@vitest/coverage-v8": "catalog:",
+    "fast-check": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

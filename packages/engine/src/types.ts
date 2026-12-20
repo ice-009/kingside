@@ -11,8 +11,8 @@ export interface AbortSignalLike {
 }
 
 /**
- * An engine score, from the point of view of the side to move (the UCI convention; normalising to
- * White's point of view is #108's job, not the transport's).
+ * An engine score, from the point of view of the side to move (the UCI convention). The transport
+ * keeps it that way; `normaliseScore` in `./eval` converts it to White's point of view.
  *
  * - `cp`: centipawns, 100 = one pawn.
  * - `mate`: moves until mate. Positive means the side to move delivers mate, negative means it

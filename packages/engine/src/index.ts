@@ -2,6 +2,20 @@
 export const packageName = "@kingside/engine";
 
 export { EngineError, type EngineErrorCode } from "./errors.ts";
+export {
+  CP_CEILING,
+  compareEvals,
+  cpToWinPercent,
+  displayEval,
+  type Eval,
+  evalForSide,
+  flipEval,
+  gradedWinPercent,
+  mateToCp,
+  normaliseScore,
+  WIN_PERCENT_SLOPE,
+  winPercent,
+} from "./eval/index.ts";
 export { type PvError, type PvResult, pvToMoves } from "./pv.ts";
 export { LineSplitter, type Transport, type Unsubscribe } from "./transport.ts";
 export {
